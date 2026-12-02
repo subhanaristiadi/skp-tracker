@@ -226,6 +226,17 @@ To make Drive connection available to every Google account later, change the Pub
 - Existing activity rows can also receive an evidence file from the history section.
 - Evidence files are not synchronized from WhatsApp. The SKP app uses the web-only source decision.
 
+## Tema terang dan gelap
+
+Aplikasi menyediakan mode terang (bawaan) dan mode gelap.
+
+- Palet mode gelap mengikuti acuan konsol Neon: latar hampir hitam, panel `#0f1211`, garis batas netral, teks `#f2f3f2`, teks sekunder `#8f9794`, serta aksen mint `#00cc88` dan `#00c7b8`.
+- Setiap layar memiliki tombol tema di kanan atas: bilah aplikasi, layar masuk, dan halaman reset password. Ikon matahari tampil saat mode terang aktif, ikon bulan saat mode gelap aktif.
+- Kunjungan pertama mengikuti preferensi sistem operasi (`prefers-color-scheme`). Pilihan manual disimpan di `localStorage` pada kunci `skp-theme`, lalu dipakai pada kunjungan berikutnya dan tidak lagi mengikuti sistem.
+- Skrip tema di `app/layout.tsx` berjalan sebelum halaman digambar, sehingga mode gelap tidak didahului kedipan latar terang saat dimuat ulang.
+- Seluruh warna didefinisikan sebagai token CSS di `app/globals.css`: `:root` untuk mode terang dan `[data-theme=dark]` untuk mode gelap. Menyesuaikan satu token mengubah kedua mode pada semua komponen.
+- Mode gelap menetapkan `color-scheme: dark`, sehingga kontrol bawaan peramban (pemilih tanggal dan waktu, daftar pilihan, bilah gulir) ikut gelap.
+
 ## Initial data model
 
 Table: `public.skp_activities`
@@ -276,6 +287,7 @@ This is the SKP Activity Tracker application schema, separate from the existing 
 - [ ] Saving an activity without a time range stores `null` in both time columns, and the history shows only the date.
 - [ ] The history shows 10 activities per page; the page control, the range counter, and the first/last jumps match the number of loaded rows.
 - [ ] Selecting another month in **Bulan laporan** hides the activities of the previous month, and the counter follows the filtered list.
+- [ ] The theme toggle switches every screen between light and dark, and the choice survives a reload.
 - [ ] Monthly XLSX export downloads the selected month and contains the expected rows.
 - [ ] Evidence upload requires authentication and rejects unsupported or signature-mismatched files, empty files, and files over 4 MB.
 - [ ] Successful Drive upload records the Drive file ID, URL, and uploaded status.

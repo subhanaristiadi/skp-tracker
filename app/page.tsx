@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "re
 import type { Session } from "@supabase/supabase-js";
 import { Check, Download, ExternalLink, LogOut, Paperclip, Pencil, Plus, RefreshCw, Trash2, Upload, X } from "lucide-react";
 import { HistoryPagination } from "@/components/history-pagination";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { TimeRangeSlider } from "@/components/time-range-slider";
 import { supabase } from "@/lib/supabase";
 import { defaultTimeRange, EVIDENCE_ACCEPT, explainDatabaseError, formatDate, formatMonth, formatTimeRange, normalizeTime, SKP_INDICATORS, SkpActivity, SkpIndicator, todayInMakassar, toDatabaseTime, validateEvidenceFile, validateTimeRange } from "@/lib/skp";
@@ -554,6 +555,7 @@ export default function HomePage() {
   if (!session) {
     return (
       <main className="login-wrap">
+        <ThemeToggle className="login-theme-toggle" />
         <div className="login-content">
           <div className="login-brand" aria-label="Identitas aplikasi">
             <div className="eyebrow">PROVINSI NUSA TENGGARA TIMUR</div>
@@ -618,6 +620,7 @@ export default function HomePage() {
             {googleDriveBusy ? "Memproses..." : googleDriveConnected ? "Putuskan Google Drive" : "Sambungkan Google Drive"}
           </button>
           <button className="secondary" onClick={signOut}><LogOut size={16}/> Keluar</button>
+          <ThemeToggle />
         </div>
       </header>
 

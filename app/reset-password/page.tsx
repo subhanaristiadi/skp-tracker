@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { supabase } from "@/lib/supabase";
 
 export default function ResetPasswordPage() {
@@ -100,6 +101,7 @@ export default function ResetPasswordPage() {
 
   return (
     <main className="login-wrap">
+      <ThemeToggle className="login-theme-toggle" />
       <section className="login-card">
         <div className="eyebrow">SKP ACTIVITY TRACKER</div>
         <h1>Reset password</h1>

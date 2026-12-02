@@ -57,6 +57,18 @@ export function formatDate(value: string): string {
   return `${day}-${month}-${year}`;
 }
 
+const MONTH_NAMES = [
+  "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+  "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+];
+
+/** Turns a "YYYY-MM" month value into "Desember 2026"; other input is returned unchanged. */
+export function formatMonth(value: string): string {
+  const [year, month] = value.split("-");
+  const name = MONTH_NAMES[Number(month) - 1];
+  return name ? `${name} ${year}` : value;
+}
+
 // Time range helpers for the optional "Waktu Mulai-Selesai" field.
 // Values are wall-clock WITA times ("HH:MM") and never carry a time zone.
 

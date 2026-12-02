@@ -131,8 +131,10 @@ Only `uploaded` is reported as **Sudah**. All other supported states are reporte
 ## Browsing the activity history
 
 - The history lists **10 activities per page**, newest first. A footer appears below the list once there is more than one page.
-- The footer holds a counter with the visible range, for example `Menampilkan 11–20 dari 47 aktivitas`, and a numbered page control: the current page is highlighted, long lists collapse the middle into an ellipsis, and jump buttons move to the first and last page (each shown when it is not the current page).
-- Paging happens in the browser on the list that is already loaded, so changing pages sends no additional Supabase request. Saving a new activity returns to page 1 so the new row is visible, and deleting the last row of the last page falls back to the previous page.
+- The list follows the **Bulan laporan** month picker: only activities dated inside the selected month are listed, so switching from November to December removes the November rows. Clearing the picker shows every month again, and an empty month shows a message instead of the list.
+- Saving an activity switches the picker to the month of the saved date, so the new row is visible straight away.
+- The footer holds a counter with the visible range, for example `Menampilkan 11–20 dari 47 aktivitas`, and a numbered page control: the current page is highlighted, long lists collapse the middle into an ellipsis, and jump buttons move to the first and last page (each shown when it is not the current page). Both the counter and the pages are scoped to the selected month.
+- Paging happens in the browser on the list that is already loaded, so changing pages sends no additional Supabase request. Changing the month returns to page 1, saving a new activity returns to page 1 so the new row is visible, and deleting the last row of the last page falls back to the previous page.
 - The monthly XLSX export is not paginated; it always contains every activity of the selected month.
 
 ## Deleting an activity
@@ -273,6 +275,7 @@ This is the SKP Activity Tracker application schema, separate from the existing 
 - [ ] Saving an activity with a time range stores both values, and the history plus the XLSX `Waktu` column show `10:00–11:30`.
 - [ ] Saving an activity without a time range stores `null` in both time columns, and the history shows only the date.
 - [ ] The history shows 10 activities per page; the page control, the range counter, and the first/last jumps match the number of loaded rows.
+- [ ] Selecting another month in **Bulan laporan** hides the activities of the previous month, and the counter follows the filtered list.
 - [ ] Monthly XLSX export downloads the selected month and contains the expected rows.
 - [ ] Evidence upload requires authentication and rejects unsupported or signature-mismatched files, empty files, and files over 4 MB.
 - [ ] Successful Drive upload records the Drive file ID, URL, and uploaded status.

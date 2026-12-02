@@ -6,7 +6,7 @@ import { Check, Download, ExternalLink, LogOut, Paperclip, Pencil, Plus, Refresh
 import { HistoryPagination } from "@/components/history-pagination";
 import { TimeRangeSlider } from "@/components/time-range-slider";
 import { supabase } from "@/lib/supabase";
-import { defaultTimeRange, EVIDENCE_ACCEPT, explainDatabaseError, formatDate, formatTimeRange, normalizeTime, SKP_INDICATORS, SkpActivity, SkpIndicator, todayInMakassar, toDatabaseTime, validateEvidenceFile, validateTimeRange } from "@/lib/skp";
+import { defaultTimeRange, EVIDENCE_ACCEPT, explainDatabaseError, formatDate, formatMonth, formatTimeRange, normalizeTime, SKP_INDICATORS, SkpActivity, SkpIndicator, todayInMakassar, toDatabaseTime, validateEvidenceFile, validateTimeRange } from "@/lib/skp";
 
 const HISTORY_PAGE_SIZE = 10;
 
@@ -33,7 +33,7 @@ export default function HomePage() {
     setNotice({ message, folderUrl });
   }
   const [error, setError] = useState("");
-  const [exportMonth, setExportMonth] = useState(todayInMakassar().slice(0, 7));
+  const [reportMonth, setReportMonth] = useState(todayInMakassar().slice(0, 7));
   const [exporting, setExporting] = useState(false);
   const [exportMessage, setExportMessage] = useState("");
   const [exportError, setExportError] = useState("");
@@ -55,12 +55,17 @@ export default function HomePage() {
   const [googleDriveConnected, setGoogleDriveConnected] = useState<boolean | null>(null);
   const [googleDriveBusy, setGoogleDriveBusy] = useState(false);
 
-  const totalPages = Math.max(1, Math.ceil(activities.length / HISTORY_PAGE_SIZE));
+  // The history only shows the selected reporting month; a cleared picker shows every month.
+  const monthlyActivities = useMemo(
+    () => (reportMonth ? activities.filter(item => item.tanggal.slice(0, 7) === reportMonth) : activities),
+    [activities, reportMonth],
+  );
+  const totalPages = Math.max(1, Math.ceil(monthlyActivities.length / HISTORY_PAGE_SIZE));
   // Deleting the last row of the last page shrinks the list; clamp instead of resetting.
   const currentPage = Math.min(historyPage, totalPages);
   const pagedActivities = useMemo(
-    () => activities.slice((currentPage - 1) * HISTORY_PAGE_SIZE, currentPage * HISTORY_PAGE_SIZE),
-    [activities, currentPage],
+    () => monthlyActivities.slice((currentPage - 1) * HISTORY_PAGE_SIZE, currentPage * HISTORY_PAGE_SIZE),
+    [monthlyActivities, currentPage],
   );
 
   const changePage = useCallback((next: number) => {
@@ -326,12 +331,14 @@ export default function HomePage() {
       }
     }
 
+    // The history is scoped to the reporting month, so the month of the saved date wins.
+    const savedDate = date || todayInMakassar();
     setSaving(true);
     const { data: insertedActivity, error: insertError } = await supabase
       .from("skp_activities")
       .insert({
         user_id: userId,
-        tanggal: date || todayInMakassar(),
+        tanggal: savedDate,
         aktivitas: activity.trim(),
         indikator: indicator,
         waktu_mulai: toDatabaseTime(timeRange.start),
@@ -353,6 +360,7 @@ export default function HomePage() {
     setTimeRange(defaultTimeRange());
     setIndicator("");
     setHistoryPage(1);
+    if (savedDate.slice(0, 7) !== reportMonth) setReportMonth(savedDate.slice(0, 7));
     setEvidence(null);
     setEvidenceInputKey(current => current + 1);
     setMessage("Aktivitas berhasil disimpan.");
@@ -505,7 +513,7 @@ export default function HomePage() {
         throw new Error("Sesi login tidak tersedia. Silakan login kembali.");
       }
 
-      const response = await fetch(`/api/reports/monthly?month=${encodeURIComponent(exportMonth)}`, {
+      const response = await fetch(`/api/reports/monthly?month=${encodeURIComponent(reportMonth)}`, {
         method: "GET",
         headers: { Authorization: `Bearer ${accessToken}` },
       });
@@ -521,7 +529,7 @@ export default function HomePage() {
       const objectUrl = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = objectUrl;
-      link.download = `riwayat-aktivitas-skp-${exportMonth}.xlsx`;
+      link.download = `riwayat-aktivitas-skp-${reportMonth}.xlsx`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -662,22 +670,28 @@ export default function HomePage() {
 
       <section className="panel">
         <div className="section-heading history-heading">
-          <div><h2>Riwayat aktivitas</h2><p className="muted">Data yang ditampilkan berasal dari akun ini.</p></div>
+          <div><h2>Riwayat aktivitas</h2><p className="muted">Data yang ditampilkan berasal dari akun ini dan mengikuti bulan laporan yang dipilih.</p></div>
           <div className="history-actions">
             <button className="secondary" type="button" onClick={loadActivities}><RefreshCw size={15}/> Muat ulang</button>
           </div>
         </div>
         <div className="export-controls">
           <label className="month-picker">Bulan laporan
-            <input type="month" value={exportMonth} onChange={e=>setExportMonth(e.target.value)} />
+            <input type="month" value={reportMonth} onChange={e=>{ setReportMonth(e.target.value); setHistoryPage(1); }} />
           </label>
-          <button className="primary export-button" type="button" onClick={downloadMonthlyReport} disabled={exporting || !exportMonth}>
+          <button className="primary export-button" type="button" onClick={downloadMonthlyReport} disabled={exporting || !reportMonth}>
             <Download size={16}/>{exporting ? "Menyiapkan XLSX..." : "Download XLSX"}
           </button>
         </div>
         {exportMessage && <p className="alert success" role="status">{exportMessage}</p>}
         {exportError && <p className="alert error" role="alert">{exportError}</p>}
-        {activities.length === 0 ? <div className="empty">Belum ada aktivitas. Tambahkan catatan pertama melalui formulir di atas.</div> : (
+        {monthlyActivities.length === 0 ? (
+          <div className="empty">
+            {activities.length === 0
+              ? "Belum ada aktivitas. Tambahkan catatan pertama melalui formulir di atas."
+              : `Belum ada aktivitas pada ${formatMonth(reportMonth)}. Pilih bulan lain atau tambahkan aktivitas baru.`}
+          </div>
+        ) : (
           <><div className="activity-list" ref={historyListRef}>{pagedActivities.map(item=><article className="activity" key={item.id}>
             <div className="activity-meta"><span>{[formatDate(item.tanggal), formatTimeRange(item.waktu_mulai, item.waktu_selesai)].filter(Boolean).join(" · ")}</span><span className="status">{item.photo_upload_status === "uploaded" ? "Bukti tersimpan" : item.photo_upload_status === "failed" ? "Upload bukti gagal" : item.photo_upload_status === "pending" ? "Menunggu upload bukti" : "Tanpa bukti"}</span></div>
             {editingId !== item.id && <><p>{item.aktivitas}</p><small>{item.indikator}</small></>}
@@ -782,7 +796,7 @@ export default function HomePage() {
             )}
           </article>)}</div>
             {totalPages > 1 && (
-              <HistoryPagination currentPage={currentPage} totalItems={activities.length} pageSize={HISTORY_PAGE_SIZE} onChange={changePage} />
+              <HistoryPagination currentPage={currentPage} totalItems={monthlyActivities.length} pageSize={HISTORY_PAGE_SIZE} onChange={changePage} />
             )}
           </>)}
       </section>

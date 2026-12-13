@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Copy, Loader2, ScanText, Upload } from "lucide-react";
-import { parseActivityScreenshotText, type ScreenshotRow } from "@/lib/activity-screenshot";
+import { parseActivityScreenshotText, prepareScreenshotPixels, type ScreenshotRow } from "@/lib/activity-screenshot";
 
 const OCR_LANGUAGES = "ind+eng";
 
@@ -26,6 +26,33 @@ function readAsDataUrl(file: File): Promise<string> {
     reader.onerror = () => reject(new Error("Gambar tidak dapat dibaca."));
     reader.readAsDataURL(file);
   });
+}
+
+function loadImage(source: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("Gambar tidak dapat dibuka."));
+    image.src = source;
+  });
+}
+
+/** Draws the screenshot onto a canvas and rewrites it so the time badges reach OCR. */
+async function prepareImage(file: File): Promise<HTMLCanvasElement> {
+  const image = await loadImage(await readAsDataUrl(file));
+  const canvas = document.createElement("canvas");
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Canvas tidak tersedia di browser ini.");
+
+  context.drawImage(image, 0, 0);
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+  pixels.data.set(prepareScreenshotPixels(pixels).data);
+  context.putImageData(pixels, 0, 0);
+
+  return canvas;
 }
 
 export function ScreenshotImport({ onUse }: ScreenshotImportProps) {
@@ -56,7 +83,7 @@ export function ScreenshotImport({ onUse }: ScreenshotImportProps) {
 
     try {
       // Loaded on demand so the OCR engine stays out of the page's first bundle.
-      const image = await readAsDataUrl(file);
+      const image = await prepareImage(file);
       const { createWorker } = await import("tesseract.js");
       const worker = await createWorker(OCR_LANGUAGES, undefined, {
         logger: message => {
@@ -209,7 +236,7 @@ export function ScreenshotImport({ onUse }: ScreenshotImportProps) {
           <pre className="ocr-lines">{lines.join("\n")}</pre>
           {missingTime && (
             <p className="field-hint">
-              Jam tidak terbaca dari gambar ini — badge waktu biasanya hilang saat OCR. Tambahkan lewat tombol Edit setelah aktivitas tersimpan.
+              Sebagian jam tidak terbaca dari gambar ini. Lengkapi lewat tombol Edit setelah aktivitas tersimpan.
             </p>
           )}
         </div>

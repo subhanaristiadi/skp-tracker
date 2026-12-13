@@ -167,7 +167,9 @@ export default function HomePage() {
     void loadActivities();
   }, [loadActivities]);
 
-  const count = useMemo(() => activities.length, [activities]);
+  // The summary follows the same scope as the history: the selected month, or
+  // every month when the picker is cleared.
+  const count = monthlyActivities.length;
 
   async function signIn(event: FormEvent) {
     event.preventDefault();
@@ -673,7 +675,7 @@ export default function HomePage() {
       </header>
 
       <section className="summary">
-        <div><span className="muted">Total aktivitas tercatat</span><strong>{count}</strong></div>
+        <div><span className="muted">Total aktivitas{reportMonth ? ` ${formatMonth(reportMonth)}` : ""}</span><strong>{count}</strong></div>
         <div><span className="muted">Akun aktif</span><strong className="email">{session.user.email}</strong></div>
       </section>
 

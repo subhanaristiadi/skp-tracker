@@ -132,6 +132,7 @@ Only `uploaded` is reported as **Sudah**. All other supported states are reporte
 
 - The history lists **10 activities per page**, newest first. A footer appears below the list once there is more than one page.
 - The list follows the **Bulan laporan** month picker: only activities dated inside the selected month are listed, so switching from November to December removes the November rows. Clearing the picker shows every month again, and an empty month shows a message instead of the list.
+- The **Total aktivitas** counter at the top of the page uses the same scope as the list, not the whole account: it shows the name of the selected month and the number of activities inside it, and it falls back to every activity when the picker is cleared.
 - Saving an activity switches the picker to the month of the saved date, so the new row is visible straight away.
 - The footer holds a counter with the visible range, for example `Menampilkan 11–20 dari 47 aktivitas`, and a numbered page control: the current page is highlighted, long lists collapse the middle into an ellipsis, and jump buttons move to the first and last page (each shown when it is not the current page). Both the counter and the pages are scoped to the selected month.
 - Paging happens in the browser on the list that is already loaded, so changing pages sends no additional Supabase request. Changing the month returns to page 1, saving a new activity returns to page 1 so the new row is visible, and deleting the last row of the last page falls back to the previous page.

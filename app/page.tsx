@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "re
 import type { Session } from "@supabase/supabase-js";
 import { Check, Download, ExternalLink, LogOut, Paperclip, Pencil, Plus, RefreshCw, Trash2, Upload, X } from "lucide-react";
 import { HistoryPagination } from "@/components/history-pagination";
+import { ScreenshotImport } from "@/components/screenshot-import";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { TimeRangeSlider } from "@/components/time-range-slider";
 import { supabase } from "@/lib/supabase";
@@ -720,6 +721,7 @@ export default function HomePage() {
 
       <section className="panel">
         <div className="section-heading"><div><h2>Impor banyak aktivitas</h2><p className="muted">Tempelkan beberapa baris sekaligus. Satu baris satu aktivitas, dipisahkan tanda <code>|</code>. Bukti dukung tidak diunggah pada impor ini.</p></div></div>
+        <ScreenshotImport onUse={setImportText} />
         <form onSubmit={importActivities} className="form-grid">
           <label className="full">Daftar aktivitas
             <textarea

@@ -5,71 +5,237 @@ A separate web application for recording SKP work activities. This repository is
 ## Stage 1 scope
 
 Included:
-- Next.js App Router starter using the same major stack as the existing Finance Tracker repository (Next.js 15, React 19, TypeScript, Supabase JS).
+- Next.js App Router starter using Next.js 15, React 19, TypeScript, and Supabase JS.
 - Supabase email/password sign-in.
-- Create and list SKP activities.
+- Create, list, edit, and delete SKP activities.
 - Manual selection from the exact six official SKP indicators.
-- Activity date input and display based on `Asia/Makassar` (WITA).
-- Supabase SQL migration with closed-list validation and per-user Row Level Security.
+- Activity date handling based on Asia/Makassar (WITA).
+- Optional activity start and end time (`Waktu Mulai-Selesai`).
+- Activity history paginated at 10 activities per page.
+- Supabase SQL migration with closed-list validation, per-user Row Level Security, and explicit Data API grants.
 
 Not included yet:
 - AI extraction or n8n webhook integration.
-- WhatsApp-to-app synchronization (decision: `web`, so WhatsApp entries are not included in this app).
-- Google Drive upload.
-- Photo upload UI.
-- Edit/delete UI, analytics, exports, and deployment.
+- WhatsApp-to-app synchronization. The current decision is web-only, so WhatsApp entries are not included in this app.
+- Analytics and AI/n8n extraction.
 
 ## Architecture decisions
 
-- App name: SKP Activity Tracker
-- Suggested repository: `skp-activity-tracker`
-- Database: a dedicated Supabase project for SKP; do not reuse Finance Tracker tables or credentials.
-- Source: `web` only in this first stage.
+- App: SKP Activity Tracker.
+- Database: dedicated Supabase project `skp-tracker` (`tnksnsslohnvrscdbktx`); do not reuse Finance Tracker tables or credentials.
+- Source: web only in this stage.
 - Indicator: user-selected; no AI classification.
-- Photo: future flow will save the activity first, then upload the optional photo to Google Drive. The activity row has nullable Drive metadata fields ready for that later phase.
+- Evidence: the app saves the activity first, then uploads an optional image or document to a private Google Drive folder.
 - Existing WhatsApp n8n workflow remains unchanged.
 
 ## Requirements
 
-- Node.js 20.9+ recommended for Next.js 15.
-- npm
+- Node.js 22.x. The project pins the Node 22 major line for compatibility with Supabase JS.
+- npm.
 - A dedicated Supabase project.
 
 ## Local setup
 
-1. Create a new, private GitHub repository named `skp-activity-tracker`.
-2. Extract this project folder and push its contents to that repository.
-3. Install dependencies:
+1. Clone this repository.
+2. Install dependencies:
 
    ```bash
    npm install
    ```
 
-4. Copy `.env.example` to `.env.local`.
-5. In the dedicated SKP Supabase project, open SQL Editor and run `supabase/migrations/0001_initial_schema.sql`.
-6. Set the two environment variables in `.env.local`:
+3. Copy `.env.example` to `.env.local`.
+4. The Supabase URL is already set in the example file. Copy the project's **publishable key** from Supabase Dashboard → Project Settings → API Keys, then set:
 
    ```env
-   NEXT_PUBLIC_SUPABASE_URL=https://YOUR-SKP-PROJECT.supabase.co
-   NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY
+   NEXT_PUBLIC_SUPABASE_URL=https://tnksnsslohnvrscdbktx.supabase.co
+   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
    ```
 
-7. In Supabase Authentication, create the first user manually. For a personal/private app, keep public sign-ups disabled unless there is a specific reason to enable them.
-8. Run:
+5. The migrations have been applied to the connected SKP Supabase project. For a new environment, run the files in `supabase/migrations/` in filename order in its SQL Editor: `0001_initial_schema.sql`, then `20261121081113_google_drive_connections.sql`, then `20261124152200_activity_time_range.sql`.
+6. In Supabase Authentication, enable the Email provider and allow email sign-ups. Configure the email-confirmation template if confirmation is required.
+7. Run:
 
    ```bash
    npm run dev
    ```
 
-9. Open `http://localhost:3000`, then sign in with the user created in Supabase.
+8. Open `http://localhost:3000`, create an account, then sign in. If email confirmation is enabled, verify the email first.
+
+## Pendaftaran akun
+
+Layar masuk menyediakan **Buat akun baru**. Pendaftaran menggunakan Supabase Auth email/password dan meminta konfirmasi password. Bila konfirmasi email aktif, pengguna harus membuka tautan verifikasi yang dikirim Supabase sebelum dapat masuk.
+
+Tambahkan URL dasar aplikasi ke **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs** agar tautan verifikasi kembali ke aplikasi:
+
+- `http://localhost:3000` untuk pengembangan lokal.
+- `https://<domain-produksi>` untuk produksi.
+
+## Lupa password
+
+Pengguna dapat memilih **Lupa password** dari layar masuk. Aplikasi mengirim permintaan ke Supabase Auth; bila email terdaftar, Supabase mengirim email berisi tautan sekali pakai ke halaman reset. Halaman tersebut meminta password baru dan memperbaruinya melalui sesi pemulihan dari tautan email.
+
+Sebelum diuji atau dirilis, tambahkan URL berikut di **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs**:
+
+- `http://localhost:3000/reset-password` untuk pengembangan lokal.
+- `https://<domain-produksi>/reset-password` untuk produksi (gunakan domain aplikasi yang sebenarnya).
+
+Pastikan **Site URL** di halaman yang sama diisi dengan URL produksi aplikasi. Bila template email pemulihan pernah dikustomisasi, tautan di template harus menggunakan `{{ .RedirectTo }}` agar URL reset dari aplikasi dipakai. Pengguna selalu menerima respons netral dari aplikasi, sehingga email yang terdaftar tidak dapat ditebak dari formulir ini.
 
 ## Security notes
 
-- Never put a Supabase `service_role` key in `NEXT_PUBLIC_*` variables or browser code.
-- The browser uses only the project's publishable/anon key. Row Level Security is required and enabled by the migration.
+- Never put a Supabase `service_role` or secret API key in `NEXT_PUBLIC_*` variables or browser code.
+- The browser uses the project's publishable key only. Row Level Security restricts every row to its authenticated owner. The XLSX endpoint requires the current user's access token and forwards it to Supabase; it does not use a service-role key.
+- The table grants Data API access to the `authenticated` role only; anonymous access is revoked.
 - Use a dedicated Supabase project and credentials for SKP.
 - Do not commit `.env.local`.
 - Do not put Google Drive or n8n credentials in this repository.
+
+## Monthly XLSX export
+
+The activity history can be exported as an Excel workbook from the **Riwayat Aktivitas** section. Select the reporting month, then choose **Download XLSX**.
+
+### Report scope and access
+
+- The selected month is applied to `skp_activities.tanggal` using a start-inclusive, next-month-exclusive date range.
+- The report contains only rows visible to the currently signed-in user. The endpoint validates the user's Supabase JWT and queries through the existing Row Level Security (RLS) policies.
+- Records are read in pages to avoid silently truncating reports at the API row limit.
+- Filename format: `riwayat-aktivitas-skp-YYYY-MM.xlsx`.
+- A month with no activity records still produces a valid workbook with an empty-period message.
+- This export requires no additional environment variable, credential, or database migration.
+
+### Workbook columns
+
+| Column | Description |
+|---|---|
+| No. | Sequential number within the exported report. |
+| Tanggal | Activity date, formatted as `DD-MM-YYYY`. |
+| Waktu | Activity start-end time as `HH:MM–HH:MM`, or `-` when no time was recorded. |
+| Aktivitas | Activity description saved in SKP Tracker. |
+| Indikator SKP | The official SKP indicator selected when the activity was recorded. |
+| Bukti | Indicates whether an evidence file (image or document) has been uploaded successfully to Google Drive. |
+
+### Bukti status rule
+
+The **Bukti** value is derived from the existing `skp_activities.photo_upload_status` column (a legacy name retained for compatibility), not merely from whether an evidence file was selected on the form.
+
+| `photo_upload_status` | Value in XLSX | Meaning |
+|---|---|---|
+| `uploaded` | **Sudah** | The evidence file upload to Google Drive completed and the activity row was updated successfully. |
+| `not_required` | **Belum** | No evidence file was selected for the activity. |
+| `pending` | **Belum** | An evidence file upload is pending or has not completed. |
+| `failed` | **Belum** | The evidence file upload failed and can be retried from the activity history. |
+
+Only `uploaded` is reported as **Sudah**. All other supported states are reported as **Belum**. An activity is not marked **Sudah** until its evidence file has been uploaded and the status has been saved as `uploaded`.
+
+
+## Browsing the activity history
+
+- The history lists **10 activities per page**, newest first. A footer appears below the list once there is more than one page.
+- The list follows the **Bulan laporan** month picker: only activities dated inside the selected month are listed, so switching from November to December removes the November rows. Clearing the picker shows every month again, and an empty month shows a message instead of the list.
+- Saving an activity switches the picker to the month of the saved date, so the new row is visible straight away.
+- The footer holds a counter with the visible range, for example `Menampilkan 11–20 dari 47 aktivitas`, and a numbered page control: the current page is highlighted, long lists collapse the middle into an ellipsis, and jump buttons move to the first and last page (each shown when it is not the current page). Both the counter and the pages are scoped to the selected month.
+- Paging happens in the browser on the list that is already loaded, so changing pages sends no additional Supabase request. Changing the month returns to page 1, saving a new activity returns to page 1 so the new row is visible, and deleting the last row of the last page falls back to the previous page.
+- The monthly XLSX export is not paginated; it always contains every activity of the selected month.
+
+## Deleting an activity
+
+- The owner can delete an activity from the history list. The browser asks for confirmation before removing the Supabase row.
+- The delete query is scoped to the signed-in user's ID and is also protected by the existing `authenticated` DELETE RLS policy. No service-role key or schema migration is required.
+- Deleting an activity does **not** delete its Google Drive evidence file. The confirmation panel warns about this and provides the stored Drive file link when available.
+- After deletion, when the activity has a successful Drive upload, the app displays a reminder to manually delete the evidence file from the private `SKP Activity Tracker` folder and provides its stored Drive link when available. This is intentionally a manual step; the app does not send a Drive delete request.
+
+## Editing an activity
+
+- The activity owner can select **Edit** from the history list to change the activity date, the optional start-end time, the description, and the official SKP indicator.
+- The update query is scoped to both the activity ID and signed-in user's ID, and remains subject to the existing `authenticated` UPDATE RLS policy. No service-role key, RLS-policy change, or environment variable is required; editing a time range needs the activity time-range migration described below.
+- Saving an edit updates `updated_at`. It does not alter `drive_file_id`, `drive_file_url`, or `photo_upload_status`; existing evidence files and their upload status are preserved.
+- While editing, the evidence upload and delete actions for that activity are hidden to avoid conflicting changes. The **Batal** action leaves the saved activity unchanged.
+
+## Waktu Mulai-Selesai (activity time range)
+
+Each activity can record an optional start and end time next to its date.
+
+- The **Waktu Mulai-Selesai** field appears in the add form and in the edit form. The two time inputs are native `time` controls; the track below them has two handles that can be dragged, clicked, or moved with the arrow keys (5-minute steps, 30-minute with Page Up/Page Down).
+- Times are wall-clock WITA values stored as `time without time zone`; they are never converted between time zones, and the activity date stays in `tanggal`.
+- The range is optional but atomic: either both times are empty or both are filled, and the end must be later than the start. The database enforces the same rule through `skp_activities_waktu_range_check`.
+- A new activity is pre-filled with a 90-minute block ending at the current Asia/Makassar time. Clearing both inputs stores no time.
+- The range is shown in the activity history and in the **Waktu** column of the monthly XLSX export.
+- Migration required: apply `supabase/migrations/20261124152200_activity_time_range.sql` (adds `waktu_mulai` and `waktu_selesai`). Existing rows keep `null`. Until it is applied, saving or listing an activity shows a hint pointing to this migration instead of a raw PostgREST error.
+
+## Google Drive evidence upload
+
+Evidence upload is optional and happens after the SKP activity row has been saved. Each user must select **Sambungkan Google Drive** after logging in and authorize their own Google account. New files are uploaded to a monthly subfolder inside the private `SKP Activity Tracker` folder, based on the saved activity date (for example, `Bukti Dukung SKP - November`). The same month folder is used across years. Existing files remain where they were uploaded. The app does not create public sharing permissions. The server validates the file extension against its actual signature or container and accepts image files (JPG/JPEG, PNG, WebP) and documents (PDF, Word DOC/DOCX, Excel XLS/XLSX, PowerPoint PPT/PPTX), up to 4 MB per file.
+
+After a successful upload, the confirmation includes a link to the destination folder in the user's Google Drive.
+
+The server endpoint is `POST /api/activities/photo` (the existing route is retained for compatibility). It requires the signed-in user's JWT, verifies activity ownership through RLS, then uses that user's encrypted Google refresh token to upload the evidence file. Refresh tokens are stored in `public.google_drive_connections`, a RLS-enabled table with no browser-role privileges; server routes access it using a server-only Supabase service-role key. No n8n workflow is involved.
+
+### One-time Google Cloud setup
+
+1. Open the [Google Cloud Console](https://console.cloud.google.com/).
+2. Create or select a Google Cloud project and enable **Google Drive API**.
+3. Configure the Google Auth Platform consent screen. The current rollout is **External / Testing**: only the Google accounts listed as test users may connect Drive.
+4. Create an OAuth Client ID with application type **Web application**.
+5. Add the application callback as an Authorized redirect URI. For local development:
+
+   ```text
+   http://localhost:3000/api/google-drive/callback
+   ```
+
+6. Declare this least-privilege Drive scope in the consent configuration:
+
+   ```text
+   https://www.googleapis.com/auth/drive.file
+   ```
+
+7. Copy the OAuth Client ID and Client Secret into the local `.env.local` file (never into GitHub):
+
+   ```env
+   GOOGLE_CLIENT_ID=...
+   GOOGLE_CLIENT_SECRET=...
+   GOOGLE_OAUTH_REDIRECT_URI=http://localhost:3000/api/google-drive/callback
+   GOOGLE_TOKEN_ENCRYPTION_KEY=...
+   SUPABASE_SECRET_KEY=...
+   ```
+
+8. Apply `supabase/migrations/20261121081113_google_drive_connections.sql` to the connected Supabase project.
+9. In Vercel → Project `skp-tracker-app` → Settings → Environment Variables, add these five **server-only** variables for Production:
+    - `GOOGLE_CLIENT_ID`
+    - `GOOGLE_CLIENT_SECRET`
+    - `GOOGLE_OAUTH_REDIRECT_URI` (for example `https://skp-tracker-app.vercel.app/api/google-drive/callback`)
+    - `GOOGLE_TOKEN_ENCRYPTION_KEY` (a base64-encoded random 32-byte key)
+    - `SUPABASE_SECRET_KEY` (a Supabase Secret Key; the legacy `SUPABASE_SERVICE_ROLE_KEY` is also supported)
+
+    Mark `GOOGLE_CLIENT_SECRET`, `GOOGLE_TOKEN_ENCRYPTION_KEY`, and `SUPABASE_SECRET_KEY` as Sensitive/Encrypted. `GOOGLE_CLIENT_ID` and `GOOGLE_OAUTH_REDIRECT_URI` are configuration values, but remain server-only and must not use a `NEXT_PUBLIC_` prefix.
+10. Add the production callback URL from `GOOGLE_OAUTH_REDIRECT_URI` to the OAuth client's Authorized redirect URIs in Google Cloud, then redeploy. Each user authorizes and refreshes their own Drive access through the application; do not configure a shared `GOOGLE_REFRESH_TOKEN`.
+
+### Current OAuth audience: limited testing
+
+The application is intentionally configured as an **External** OAuth app with Publishing status **Testing**. Before a user can select **Sambungkan Google Drive**, add their Google email address in **Google Cloud Console → Google Auth Platform → Audience → Test users**. Google limits a Testing project to 100 listed test users.
+
+Testing refresh tokens can expire after approximately seven days. When that happens, the affected user must use **Putuskan Google Drive** and **Sambungkan Google Drive** again. Do not add a shared refresh token to Vercel.
+
+To make Drive connection available to every Google account later, change the Publishing status to **In production** and complete any verification Google requires for the selected Drive scope. See [Google's OAuth app state overview](https://developers.google.com/identity/protocols/oauth2/production-readiness/overview).
+
+### Evidence behavior
+
+- New activity first writes to Supabase with the existing `photo_upload_status` set to `pending` when an evidence file was selected.
+- The server uploads the file and then updates the row to `uploaded` with Drive metadata.
+- If upload fails, the activity remains saved and its evidence upload status becomes `failed`; the user can retry from the activity history.
+- File validation accepts JPG/JPEG, PNG, WebP, PDF, DOC/DOCX, XLS/XLSX, and PPT/PPTX, with a maximum size of 4 MB. Server-side validation checks the actual file signature/container.
+- Existing activity rows can also receive an evidence file from the history section.
+- Evidence files are not synchronized from WhatsApp. The SKP app uses the web-only source decision.
+
+## Tema terang dan gelap
+
+Aplikasi menyediakan mode terang (bawaan) dan mode gelap.
+
+- Palet mode gelap mengikuti acuan konsol Neon: latar hampir hitam, panel `#0f1211`, garis batas netral, teks `#f2f3f2`, teks sekunder `#8f9794`, serta aksen mint `#00cc88` dan `#00c7b8`.
+- Setiap layar memiliki tombol tema di kanan atas: bilah aplikasi, layar masuk, dan halaman reset password. Ikon matahari tampil saat mode terang aktif, ikon bulan saat mode gelap aktif.
+- Kunjungan pertama mengikuti preferensi sistem operasi (`prefers-color-scheme`). Pilihan manual disimpan di `localStorage` pada kunci `skp-theme`, lalu dipakai pada kunjungan berikutnya dan tidak lagi mengikuti sistem.
+- Skrip tema di `app/layout.tsx` berjalan sebelum halaman digambar, sehingga mode gelap tidak didahului kedipan latar terang saat dimuat ulang.
+- Seluruh warna didefinisikan sebagai token CSS di `app/globals.css`: `:root` untuk mode terang dan `[data-theme=dark]` untuk mode gelap. Menyesuaikan satu token mengubah kedua mode pada semua komponen.
+- Mode gelap menetapkan `color-scheme: dark`, sehingga kontrol bawaan peramban (pemilih tanggal dan waktu, daftar pilihan, bilah gulir) ikut gelap.
 
 ## Initial data model
 
@@ -80,55 +246,61 @@ Table: `public.skp_activities`
 | id | uuid | Primary key |
 | user_id | uuid | Supabase Auth owner |
 | tanggal | date | Activity date |
+| waktu_mulai | time nullable | Optional activity start time (WITA wall clock, no timezone conversion) |
+| waktu_selesai | time nullable | Optional activity end time; must be later than `waktu_mulai` |
 | aktivitas | text | Activity description |
 | indikator | text | One exact official SKP indicator |
 | source | text | Defaults to `web` |
-| drive_file_id | text nullable | Reserved for later Drive integration |
-| drive_file_url | text nullable | Reserved for later Drive integration |
-| photo_upload_status | text | `not_required`, `pending`, `uploaded`, `failed` |
+| drive_file_id | text nullable | Google Drive file ID for the uploaded evidence file |
+| drive_file_url | text nullable | Google Drive link for the uploaded evidence file |
+| photo_upload_status | text | Legacy column name retained for compatibility; evidence states: `not_required`, `pending`, `uploaded`, `failed` |
 | created_at | timestamptz | Creation timestamp |
-| updated_at | timestamptz | Reserved for future update flow |
+| updated_at | timestamptz | Timestamp refreshed when an activity is edited |
 
-The migration is a proposed Stage 1 application schema, not a change to the existing WhatsApp workflow or Google Sheets schema.
+### `public.google_drive_connections`
+
+| Column | Type | Meaning |
+|---|---|---|
+| user_id | uuid | Supabase Auth user who owns the Drive connection |
+| refresh_token_ciphertext | text | AES-256-GCM encrypted, per-user Google refresh token; never returned to the browser |
+| drive_folder_id | text nullable | That user's `SKP Activity Tracker` folder ID |
+| connected_at / updated_at | timestamptz | Connection lifecycle timestamps |
+
+RLS is enabled without browser-role policies and table privileges are revoked from `anon` and `authenticated`. Only server code using the Supabase Secret Key can access the encrypted value.
+
+This is the SKP Activity Tracker application schema, separate from the existing WhatsApp workflow and Google Sheets schema.
 
 ## Verification checklist
 
+- [x] Migration applied to the connected SKP Supabase project.
+- [x] `public.skp_activities` exists with the expected columns.
+- [x] RLS is enabled.
+- [x] SELECT, INSERT, UPDATE, DELETE policies are restricted to `authenticated` and `auth.uid() = user_id`.
 - [ ] `npm install` completes.
-- [ ] SQL migration succeeds in the dedicated SKP Supabase project.
 - [ ] A manually created user can sign in.
+- [ ] A failed sign-in shows the password-recovery guidance, and a registered email receives a reset link that can set a new password.
 - [ ] User can save an activity with each of the six valid indicators.
 - [ ] Activity appears in history after save and page refresh.
 - [ ] A second user cannot read or modify the first user's rows (RLS test).
-- [ ] Invalid indicator values are rejected by the database.
+- [ ] The owner can edit an activity's date, start-end time, description, and official indicator without changing its Drive metadata or evidence status.
+- [ ] Saving an activity with a time range stores both values, and the history plus the XLSX `Waktu` column show `10:00–11:30`.
+- [ ] Saving an activity without a time range stores `null` in both time columns, and the history shows only the date.
+- [ ] The history shows 10 activities per page; the page control, the range counter, and the first/last jumps match the number of loaded rows.
+- [ ] Selecting another month in **Bulan laporan** hides the activities of the previous month, and the counter follows the filtered list.
+- [ ] The theme toggle switches every screen between light and dark, and the choice survives a reload.
+- [ ] Monthly XLSX export downloads the selected month and contains the expected rows.
+- [ ] Evidence upload requires authentication and rejects unsupported or signature-mismatched files, empty files, and files over 4 MB.
+- [ ] Successful Drive upload records the Drive file ID, URL, and uploaded status.
+- [ ] Failed evidence upload leaves the activity saved and can be retried.
+- [ ] Google Drive OAuth secrets are configured only in local environment/Vercel server-only variables.
+- [ ] An empty month produces a valid XLSX workbook.
+- [ ] An unauthenticated export request is rejected.
 - [ ] No `.env.local` or secrets are committed.
-
-## Lupa password dan reset melalui email
-
-Alur ini memakai Supabase Auth, tanpa backend email tambahan atau migrasi database:
-
-1. Tombol **Lupa password** selalu tersedia pada formulir login. Kegagalan kredensial menampilkan: `Email atau password salah. Lupa password? Silahkan klik tombol lupa password.`
-2. User memasukkan email dan memilih **Kirim link reset password**. Aplikasi memanggil `resetPasswordForEmail` dengan redirect ke `/reset-password` pada origin aplikasi.
-3. Supabase mengirim email recovery. Halaman reset memverifikasi sesi recovery sebelum menampilkan formulir password baru dan konfirmasi (minimal 8 karakter; kebijakan Supabase tetap berlaku).
-4. Setelah berhasil, aplikasi mengakhiri sesi dan meminta user login kembali. Link tidak valid/kedaluwarsa diarahkan untuk meminta link baru. Respons permintaan email tidak mengungkap apakah akun terdaftar.
-
-### Konfigurasi Supabase sebelum produksi
-
-- Pada **Authentication > URL Configuration**, isi **Site URL** dengan URL produksi aplikasi. Tambahkan URL redirect yang tepat: `https://DOMAIN-APLIKASI/reset-password` dan, untuk pengujian lokal, `http://localhost:3000/reset-password`. Jangan gunakan wildcard luas pada produksi.
-- Pada template email **Reset Password**, pertahankan tautan `{{ .ConfirmationURL }}` agar Supabase memverifikasi token sebelum kembali ke aplikasi. Jangan menggantinya dengan link langsung ke halaman reset atau template callback lain tanpa implementasi yang sesuai.
-- Pastikan pengiriman email Auth aktif. Untuk produksi, konfigurasikan custom SMTP dan domain pengirim terverifikasi; layanan email bawaan dapat membatasi penerima dan laju pengiriman. Jangan menaruh kredensial SMTP atau service-role key di frontend.
-- Semua perubahan kode dapat dikirim dalam satu commit/push. Konfigurasi dashboard Supabase/SMTP tidak ikut berubah melalui push aplikasi dan harus disiapkan terpisah. Tidak ada perubahan pada tabel aktivitas.
-
-### Uji penerimaan setelah deploy
-
-- Login dengan password salah: pesan bantuan dan tombol Lupa password muncul.
-- Minta reset akun yang dikelola administrator; periksa email masuk/spam, domain link dan redirect HTTPS yang benar.
-- Buka link dari email, termasuk di browser baru; pastikan formulir reset muncul, bukan dashboard aktivitas.
-- Password pendek atau konfirmasi berbeda ditolak; password valid berhasil disimpan. Password lama gagal login dan password baru berhasil.
-- Buka `/reset-password` tanpa link/sesi recovery: formulir tidak tersedia. Coba link kedaluwarsa/sudah dipakai: minta link baru.
-- Muat ulang halaman saat recovery; coba email tidak terdaftar, jaringan gagal, dan pembatasan pengiriman. Jangan tampilkan status keberadaan akun.
 
 ## Known limitations
 
-- The app currently has no server-side route protection; the data boundary is enforced by Supabase RLS. Add server-side session handling before expanding privileged features.
-- The current UI supports create/read only. Update/delete and photo retry are future work.
-- The SQL migration does not create a storage bucket or Google Drive connection.
+- The application uses client-side Supabase authentication for the UI and validates the user's JWT again in every privileged server route before accessing a per-user encrypted Drive connection.
+- The UI supports create/read/edit/delete and optional evidence upload/retry. Analytics is future work.
+- History paging is done in the browser over the rows returned by one query. A single request is still bounded by the project's Data API row limit (1,000 rows by default), so a history larger than that needs server-side paging; the page control itself is unaffected because it counts only the loaded rows.
+- The time range is a pair of wall-clock WITA clock times, not a measured interval. It is not used for duration totals, overlap detection, or reporting beyond the `Waktu` column, and it cannot cross midnight because the end must be later than the start on the same date.
+- Google Drive upload requires the one-time OAuth configuration described above; no n8n integration is used.

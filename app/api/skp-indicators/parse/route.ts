@@ -1,63 +1,13 @@
 import { createClient } from "@supabase/supabase-js";
-import { getDocument, Util } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { MAX_SKP_PDF_SIZE } from "@/lib/skp";
 import { extractSkpIndicatorsFromPages, type PdfPageSpans } from "@/lib/skp-pdf";
+import { readSkpPdfPages } from "@/lib/skp-pdf-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const MAX_PDF_PAGES = 30;
 const NO_INDICATORS_MESSAGE =
   "Kolom ASPEK dan INDIKATOR KINERJA INDIVIDU pada bagian HASIL KERJA (A. UTAMA / B. TAMBAHAN) tidak ditemukan di PDF ini. Gunakan PDF SKP tahunan dari Sikinerja yang berisi teks (bukan hasil scan).";
-
-async function readPdfPages(bytes: Uint8Array): Promise<PdfPageSpans[]> {
-  // The legacy build runs in Node without a browser worker.
-  const loadingTask = getDocument({
-    data: bytes,
-    useWorkerFetch: false,
-    useSystemFonts: false,
-    disableFontFace: true,
-    verbosity: 0,
-  });
-
-  const pdf = await loadingTask.promise;
-  try {
-    if (pdf.numPages > MAX_PDF_PAGES) {
-      throw new Error("PDF terlalu panjang untuk dibaca.");
-    }
-
-    const pages: PdfPageSpans[] = [];
-    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
-      const page = await pdf.getPage(pageNumber);
-      const viewport = page.getViewport({ scale: 1 });
-      const content = await page.getTextContent();
-      const spans: PdfPageSpans["spans"] = [];
-
-      for (const item of content.items) {
-        if (!("str" in item)) continue;
-        const text = item.str.replace(/\s+/g, " ").trim();
-        if (!text) continue;
-
-        const transform = Util.transform(viewport.transform, item.transform);
-        const x = transform[4];
-        const y = transform[5];
-        spans.push({
-          text,
-          x0: x,
-          x1: x + item.width,
-          y,
-          height: item.height || Math.abs(transform[3]) || 10,
-        });
-      }
-
-      pages.push({ pageNumber, width: viewport.width, height: viewport.height, spans });
-      page.cleanup();
-    }
-    return pages;
-  } finally {
-    await loadingTask.destroy();
-  }
-}
 
 export async function POST(request: Request) {
   try {
@@ -114,8 +64,9 @@ export async function POST(request: Request) {
 
     let pages: PdfPageSpans[];
     try {
-      pages = await readPdfPages(bytes);
+      pages = await readSkpPdfPages(bytes);
     } catch (parseError) {
+      console.error("SKP PDF read failed:", parseError instanceof Error ? parseError.message : "unknown error");
       if (parseError instanceof Error && parseError.message === "PDF terlalu panjang untuk dibaca.") {
         return Response.json({ error: "PDF terlalu panjang (maksimal 30 halaman)." }, { status: 400 });
       }

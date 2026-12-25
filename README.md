@@ -14,7 +14,7 @@ Included:
 - Optional activity start and end time (`Waktu Mulai-Selesai`).
 - Activity history paginated at 10 activities per page.
 - NTT provincial logo on the sign-in screen, the app header, the reset-password screen, and the browser tab icon.
-- Dashboard footer link **Ada kendala, kontak developer** to `https://linktr.ee/aristiadintt` (WhatsApp and email contact).
+- Dashboard footer link **Ada kendala, kontak developer** to `https://linktr.ee/skptracker` (WhatsApp and email contact).
 - Supabase SQL migration with per-user Row Level Security, explicit Data API grants, and a per-user `skp_indicators` table.
 
 Not included yet:
@@ -380,7 +380,7 @@ This is the SKP Activity Tracker application schema, separate from the existing 
 - [ ] The history shows 10 activities per page; the page control, the range counter, and the first/last jumps match the number of loaded rows.
 - [ ] Selecting another month in **Bulan laporan** hides the activities of the previous month, and the counter follows the filtered list.
 - [ ] The theme toggle switches every screen between light and dark, and the choice survives a reload.
-- [ ] The dashboard footer link **Ada kendala, kontak developer** opens `https://linktr.ee/aristiadintt` in a new tab.
+- [ ] The dashboard footer link **Ada kendala, kontak developer** opens `https://linktr.ee/skptracker` in a new tab.
 - [ ] Logo NTT tampil di layar masuk, bilah atas, halaman reset password, dan ikon tab peramban.
 - [ ] Monthly XLSX export downloads the selected month and contains the expected rows.
 - [ ] Evidence upload requires authentication and rejects unsupported or signature-mismatched files, empty files, and files over 4 MB.

@@ -14,7 +14,7 @@ import { defaultTimeRange, EVIDENCE_ACCEPT, explainDatabaseError, formatDate, fo
 import { fetchSkpUserProfile } from "@/lib/skp-profile";
 
 const HISTORY_PAGE_SIZE = 10;
-const DEVELOPER_CONTACT_URL = "https://linktr.ee/aristiadintt";
+const DEVELOPER_CONTACT_URL = "https://linktr.ee/skptracker";
 
 export default function HomePage() {
   const [session, setSession] = useState<Session | null>(null);

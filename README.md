@@ -213,7 +213,7 @@ The server endpoint is `POST /api/activities/photo` (the existing route is retai
 
 1. Open the [Google Cloud Console](https://console.cloud.google.com/).
 2. Create or select a Google Cloud project and enable **Google Drive API**.
-3. Configure the Google Auth Platform consent screen. The current rollout is **External / Testing**: only the Google accounts listed as test users may connect Drive.
+3. Configure the Google Auth Platform consent screen. The OAuth app is **External** with Publishing status **In production** for project `skp-tracker-app`, so any Google account can connect Drive without being added as a test user. See [OAuth audience: production](#oauth-audience-production).
 4. Create an OAuth Client ID with application type **Web application**.
 5. Add the application callback as an Authorized redirect URI. For local development:
 

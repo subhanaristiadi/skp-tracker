@@ -14,6 +14,7 @@ Included:
 - Optional activity start and end time (`Waktu Mulai-Selesai`).
 - Activity history paginated at 10 activities per page.
 - NTT provincial logo on the sign-in screen, the app header, the reset-password screen, and the browser tab icon.
+- Dashboard footer link **Ada kendala, kontak developer** to `https://linktr.ee/aristiadintt` (WhatsApp and email contact).
 - Supabase SQL migration with per-user Row Level Security, explicit Data API grants, and a per-user `skp_indicators` table.
 
 Not included yet:
@@ -97,9 +98,9 @@ Setelah masuk, buka halaman **Profil pengguna** (`/profile`) melalui tautan **Is
 
 - Profil disimpan per user di `public.skp_user_profiles` (satu baris per `user_id`, RLS owner-only). Semua kolom wajib diisi; nilai disimpan setelah spasi awal/akhir dipangkas.
 - Setelah disimpan dan kembali ke dashboard, **Nama OPD** dan **Bidang/Unit Kerja** tampil di bawah judul **PERSONAL WORK LOG / SKP Activity Tracker** dengan format `Nama OPD - Bidang/Unit Kerja`.
-- Kartu profil pada ringkasan dashboard menampilkan label `Profil sudah dilengkapi` bila profil sudah terisi, atau `Profil belum dilengkapi` bila belum. **Nama** dan **NIP** tampil di samping ikon ceklis setelah label tersebut, bersama email login.
-- Kartu profil di dashboard menampilkan ikon ceklis bila profil sudah terisi, atau ikon silang bila profil belum diisi; judul halaman **Profil pengguna** menampilkan badge `Profil sudah diisi` atau `Profil belum diisi`.
-- Sebelum profil diisi, header tidak menampilkan baris OPD dan kartu profil menampilkan `Profil belum dilengkapi` dengan penanda `Nama dan NIP belum diisi` serta tautan **Isi profil**.
+- **Nama** dan **NIP** tampil di samping ikon ceklis pada kartu profil di ringkasan dashboard, bersama email login.
+- Kartu profil di dashboard menampilkan ikon ceklis bila profil sudah terisi, atau ikon silang bila profil belum diisi. Teks `Profil sudah dilengkapi` atau `Profil belum dilengkapi` muncul sebagai tooltip saat kursor diarahkan ke ikon tersebut (atau saat ikon difokuskan lewat keyboard). Judul halaman **Profil pengguna** menampilkan badge `Profil sudah diisi` atau `Profil belum diisi`.
+- Sebelum profil diisi, header tidak menampilkan baris OPD dan kartu profil menampilkan ikon silang dengan penanda `Nama dan NIP belum diisi` serta tautan **Isi profil**.
 - Halaman `/profile` mengarahkan pengunjung yang belum login kembali ke halaman login. Menyimpan ulang profil memperbarui baris yang sama; data profil hanya dapat dibaca dan diubah oleh pemiliknya melalui RLS.
 - Migration required: apply `supabase/migrations/20261225130000_user_profiles.sql`. Until it is applied, the dashboard shows the migration hint below the summary and the **Profil pengguna** page shows the same hint; the rest of the dashboard still works.
 
@@ -362,7 +363,7 @@ This is the SKP Activity Tracker application schema, separate from the existing 
 - [ ] Adding a manual indicator in the format `Aspek - Indikator Kinerja Individu` (for example `Waktu - Terlaksananya Tugas Lain yang Diberikan Oleh Atasan Baik Secara Lisan / Tertulis`) saves a row marked **Manual**, shows it in the indicator dropdown, and rejects invalid or duplicate entries.
 - [ ] Uploading a newer SKP PDF replaces the PDF-derived indicators but keeps manual indicators.
 - [ ] A manually created user can sign in.
-- [ ] The **Profil pengguna** page at `/profile` saves nama, NIP, Nama OPD, and Bidang/Unit Kerja; after returning to the dashboard, the header shows `Nama OPD - Bidang/Unit Kerja` under the app title and the dashboard profile card shows the `Profil sudah dilengkapi` label with the nama and NIP (or `Profil belum dilengkapi` with `Nama dan NIP belum diisi` before the profile is filled).
+- [ ] The **Profil pengguna** page at `/profile` saves nama, NIP, Nama OPD, and Bidang/Unit Kerja; after returning to the dashboard, the header shows `Nama OPD - Bidang/Unit Kerja` under the app title and the dashboard profile card shows the check icon (tooltip `Profil sudah dilengkapi`) with the nama and NIP, or the cross icon (tooltip `Profil belum dilengkapi`) with `Nama dan NIP belum diisi` before the profile is filled.
 - [ ] Visiting `/profile` while signed out redirects back to the login page.
 - [ ] A second user cannot read or update the first user's profile row (RLS test).
 - [ ] A failed sign-in shows the password-recovery guidance, and a registered email receives a reset link that can set a new password.
@@ -375,6 +376,7 @@ This is the SKP Activity Tracker application schema, separate from the existing 
 - [ ] The history shows 10 activities per page; the page control, the range counter, and the first/last jumps match the number of loaded rows.
 - [ ] Selecting another month in **Bulan laporan** hides the activities of the previous month, and the counter follows the filtered list.
 - [ ] The theme toggle switches every screen between light and dark, and the choice survives a reload.
+- [ ] The dashboard footer link **Ada kendala, kontak developer** opens `https://linktr.ee/aristiadintt` in a new tab.
 - [ ] Logo NTT tampil di layar masuk, bilah atas, halaman reset password, dan ikon tab peramban.
 - [ ] Monthly XLSX export downloads the selected month and contains the expected rows.
 - [ ] Evidence upload requires authentication and rejects unsupported or signature-mismatched files, empty files, and files over 4 MB.

@@ -14,6 +14,7 @@ import { defaultTimeRange, EVIDENCE_ACCEPT, explainDatabaseError, formatDate, fo
 import { fetchSkpUserProfile } from "@/lib/skp-profile";
 
 const HISTORY_PAGE_SIZE = 10;
+const DEVELOPER_CONTACT_URL = "https://linktr.ee/aristiadintt";
 
 export default function HomePage() {
   const [session, setSession] = useState<Session | null>(null);
@@ -746,13 +747,18 @@ export default function HomePage() {
       <section className="summary">
         <div><span className="muted">Total aktivitas{reportMonth ? ` ${formatMonth(reportMonth)}` : ""}</span><strong>{count}</strong></div>
         <div className="account-summary">
-          <span className="muted account-label">
-            {profileLoading ? "Memuat profil..." : activeProfile ? "Profil sudah dilengkapi" : "Profil belum dilengkapi"}
-          </span>
           <div className="account-identity">
-            {!profileLoading && (activeProfile ? (
+            {profileLoading ? (
+              <strong className="account-name">Memuat profil...</strong>
+            ) : activeProfile ? (
               <>
-                <span className="profile-status-icon is-filled" role="img" aria-label="Profil sudah dilengkapi" title="Profil sudah dilengkapi">
+                <span
+                  className="profile-status-icon is-filled"
+                  role="img"
+                  aria-label="Profil sudah dilengkapi"
+                  data-tooltip="Profil sudah dilengkapi"
+                  tabIndex={0}
+                >
                   <Check size={13} strokeWidth={3} aria-hidden="true" />
                 </span>
                 <strong className="account-name">{activeProfile.nama}</strong>
@@ -760,12 +766,18 @@ export default function HomePage() {
               </>
             ) : (
               <>
-                <span className="profile-status-icon is-empty" role="img" aria-label="Profil belum dilengkapi" title="Profil belum dilengkapi">
+                <span
+                  className="profile-status-icon is-empty"
+                  role="img"
+                  aria-label="Profil belum dilengkapi"
+                  data-tooltip="Profil belum dilengkapi"
+                  tabIndex={0}
+                >
                   <X size={13} strokeWidth={3} aria-hidden="true" />
                 </span>
                 <strong className="account-name">Nama dan NIP belum diisi</strong>
               </>
-            ))}
+            )}
           </div>
           <div className="account-meta">
             <span className="account-email">{session.user.email}</span>
@@ -972,6 +984,7 @@ export default function HomePage() {
         <span className="footer-links">
           <Link href="/privacy">Kebijakan Privasi</Link>
           <Link href="/terms">Syarat &amp; Ketentuan</Link>
+          <a href={DEVELOPER_CONTACT_URL} target="_blank" rel="noopener noreferrer">Ada kendala, kontak developer</a>
         </span>
       </footer>
     </main>

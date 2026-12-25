@@ -12,6 +12,7 @@ Included:
 - Activity date handling based on Asia/Makassar (WITA).
 - Optional activity start and end time (`Waktu Mulai-Selesai`).
 - Activity history paginated at 10 activities per page.
+- NTT provincial logo on the sign-in screen, the app header, the reset-password screen, and the browser tab icon.
 - Supabase SQL migration with closed-list validation, per-user Row Level Security, and explicit Data API grants.
 
 Not included yet:
@@ -80,6 +81,13 @@ Sebelum diuji atau dirilis, tambahkan URL berikut di **Supabase Dashboard → Au
 - `https://<domain-produksi>/reset-password` untuk produksi (gunakan domain aplikasi yang sebenarnya).
 
 Pastikan **Site URL** di halaman yang sama diisi dengan URL produksi aplikasi. Bila template email pemulihan pernah dikustomisasi, tautan di template harus menggunakan `{{ .RedirectTo }}` agar URL reset dari aplikasi dipakai. Pengguna selalu menerima respons netral dari aplikasi, sehingga email yang terdaftar tidak dapat ditebak dari formulir ini.
+
+## Logo aplikasi
+
+- Aplikasi memakai lambang Provinsi Nusa Tenggara Timur (logo NTT) sebagai identitas visual.
+- Berkas logo ada di `public/images/logo-ntt.jpg` (358 × 336 piksel) dan ditampilkan di layar masuk (di atas judul aplikasi), bilah atas setelah login, dan halaman reset password.
+- Ikon tab peramban memakai versi persegi 256 × 256 piksel dari logo yang sama di `app/icon.png`, yang otomatis disajikan Next.js sebagai favicon.
+- Kedua berkas adalah aset statis; menampilkan logo tidak memerlukan variabel lingkungan, migrasi basis data, atau konfigurasi tambahan di Vercel.
 
 ## Security notes
 
@@ -304,6 +312,7 @@ This is the SKP Activity Tracker application schema, separate from the existing 
 - [ ] A screenshot of the activity table converts into import lines, and `Isi ke formulir impor` fills the paste box with them.
 - [ ] The converted lines carry the time range shown in the screenshot's blue badges, while a row whose badge cannot be read keeps an empty time instead of a wrong one.
 - [ ] The theme toggle switches every screen between light and dark, and the choice survives a reload.
+- [ ] Logo NTT tampil di layar masuk, bilah atas, halaman reset password, dan ikon tab peramban.
 - [ ] Monthly XLSX export downloads the selected month and contains the expected rows.
 - [ ] Evidence upload requires authentication and rejects unsupported or signature-mismatched files, empty files, and files over 4 MB.
 - [ ] Successful Drive upload records the Drive file ID, URL, and uploaded status.

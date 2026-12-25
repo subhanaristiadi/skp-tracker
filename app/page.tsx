@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { Check, Download, ExternalLink, LogOut, Paperclip, Pencil, Plus, RefreshCw, Trash2, Upload, X } from "lucide-react";
@@ -608,6 +609,9 @@ export default function HomePage() {
         <ThemeToggle className="login-theme-toggle" />
         <div className="login-content">
           <div className="login-brand" aria-label="Identitas aplikasi">
+            <div className="login-logo">
+              <Image src="/images/logo-ntt.jpg" alt="Logo Provinsi Nusa Tenggara Timur" width={358} height={336} priority />
+            </div>
             <div className="eyebrow">PROVINSI NUSA TENGGARA TIMUR</div>
             <h1>SKP Activity Tracker</h1>
             <p>Sikinerja NTT</p>
@@ -664,7 +668,12 @@ export default function HomePage() {
   return (
     <main className="app-shell">
       <header className="topbar">
-        <div><div className="eyebrow">PERSONAL WORK LOG</div><h1>SKP Activity Tracker</h1></div>
+        <div className="topbar-brand">
+          <span className="brand-logo">
+            <Image src="/images/logo-ntt.jpg" alt="Logo Provinsi Nusa Tenggara Timur" width={358} height={336} priority />
+          </span>
+          <div><div className="eyebrow">PERSONAL WORK LOG</div><h1>SKP Activity Tracker</h1></div>
+        </div>
         <div className="topbar-actions">
           <button className="secondary" type="button" onClick={googleDriveConnected ? disconnectGoogleDrive : connectGoogleDrive} disabled={googleDriveBusy || googleDriveConnected === null}>
             {googleDriveBusy ? "Memproses..." : googleDriveConnected ? "Putuskan Google Drive" : "Sambungkan Google Drive"}

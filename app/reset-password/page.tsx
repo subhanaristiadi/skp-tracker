@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -103,7 +104,12 @@ export default function ResetPasswordPage() {
     <main className="login-wrap">
       <ThemeToggle className="login-theme-toggle" />
       <section className="login-card">
-        <div className="eyebrow">SKP ACTIVITY TRACKER</div>
+        <div className="card-brand">
+          <span className="brand-logo brand-logo-sm">
+            <Image src="/images/logo-ntt.jpg" alt="Logo Provinsi Nusa Tenggara Timur" width={358} height={336} />
+          </span>
+          <div className="eyebrow">SKP ACTIVITY TRACKER</div>
+        </div>
         <h1>Reset password</h1>
         {checking ? <p className="muted" role="status">Memverifikasi link reset...</p> : done ? (
           <p className="alert success" role="status">Password berhasil diubah. Silakan masuk kembali menggunakan password baru.</p>

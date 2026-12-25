@@ -53,9 +53,9 @@ export function SkpIndicatorConfig({ userId, indicators, loading, sourceError, o
     indicators.map(item => item.sumber_file).filter((value): value is string => Boolean(value)),
   ));
 
-  // Close an inline edit if the row disappears or becomes PDF-derived after a reload/upload.
+  // Close an inline edit if the row disappears after a reload/upload.
   useEffect(() => {
-    if (editingId && !indicators.some(item => item.id === editingId && item.is_manual)) {
+    if (editingId && !indicators.some(item => item.id === editingId)) {
       setEditingId(null);
       setEditLabel("");
     }
@@ -152,21 +152,20 @@ export function SkpIndicatorConfig({ userId, indicators, loading, sourceError, o
     }
   }
 
-  function startManualEdit(item: SkpIndicatorRecord) {
-    if (!item.is_manual) return;
+  function startIndicatorEdit(item: SkpIndicatorRecord) {
     setEditingId(item.id);
     setEditLabel(formatIndicatorLabel(item.aspek, item.indikator));
     setError("");
     setMessage("");
   }
 
-  function cancelManualEdit() {
+  function cancelIndicatorEdit() {
     setEditingId(null);
     setEditLabel("");
     setError("");
   }
 
-  async function handleManualUpdate(event: FormEvent, item: SkpIndicatorRecord) {
+  async function handleIndicatorUpdate(event: FormEvent, item: SkpIndicatorRecord) {
     event.preventDefault();
     setError("");
     setMessage("");
@@ -176,10 +175,6 @@ export function SkpIndicatorConfig({ userId, indicators, loading, sourceError, o
       return;
     }
     if (busy) return;
-    if (!item.is_manual) {
-      setError("Indikator hasil PDF tidak dapat diedit manual.");
-      return;
-    }
 
     const parsed = parseManualIndicator(editLabel);
     if ("error" in parsed) {
@@ -201,6 +196,8 @@ export function SkpIndicatorConfig({ userId, indicators, loading, sourceError, o
 
     setRowBusyId(item.id);
     try {
+      // Keep the row's is_manual, urutan, and sumber_file. A PDF-derived row
+      // will be rebuilt from the PDF on the next upload; a manual row persists.
       const { data: updatedRows, error: updateError } = await supabase
         .from("skp_indicators")
         .update({
@@ -210,7 +207,6 @@ export function SkpIndicatorConfig({ userId, indicators, loading, sourceError, o
         })
         .eq("id", item.id)
         .eq("user_id", userId)
-        .eq("is_manual", true)
         .select("id");
 
       if (updateError) {
@@ -220,21 +216,21 @@ export function SkpIndicatorConfig({ userId, indicators, loading, sourceError, o
         throw new Error(explainDatabaseError(updateError.message));
       }
       if (!updatedRows || updatedRows.length === 0) {
-        throw new Error("Indikator manual tidak ditemukan atau sudah berubah. Muat ulang daftar indikator.");
+        throw new Error("Indikator tidak ditemukan atau sudah berubah. Muat ulang daftar indikator.");
       }
 
       setEditingId(null);
       setEditLabel("");
-      setMessage("Indikator manual berhasil diperbarui.");
+      setMessage("Indikator berhasil diperbarui. Aktivitas yang sudah tersimpan tidak berubah.");
       await onSaved();
     } catch (updateError) {
-      setError(updateError instanceof Error ? updateError.message : "Indikator manual gagal diperbarui.");
+      setError(updateError instanceof Error ? updateError.message : "Indikator gagal diperbarui.");
     } finally {
       setRowBusyId(null);
     }
   }
 
-  async function handleManualDelete(item: SkpIndicatorRecord) {
+  async function handleIndicatorDelete(item: SkpIndicatorRecord) {
     setError("");
     setMessage("");
 
@@ -242,10 +238,13 @@ export function SkpIndicatorConfig({ userId, indicators, loading, sourceError, o
       setError("Konfigurasi Supabase belum tersedia.");
       return;
     }
-    if (busy || !item.is_manual) return;
+    if (busy) return;
 
     const label = formatIndicatorLabel(item.aspek, item.indikator);
-    if (!window.confirm(`Hapus indikator manual "${label}"? Aktivitas yang sudah tersimpan tidak berubah.`)) return;
+    const note = item.is_manual
+      ? "Aktivitas yang sudah tersimpan tidak berubah."
+      : "Aktivitas yang sudah tersimpan tidak berubah. Indikator hasil PDF akan muncul kembali jika PDF tersebut diunggah ulang.";
+    if (!window.confirm(`Hapus indikator "${label}"? ${note}`)) return;
 
     setRowBusyId(item.id);
     try {
@@ -254,22 +253,21 @@ export function SkpIndicatorConfig({ userId, indicators, loading, sourceError, o
         .delete()
         .eq("id", item.id)
         .eq("user_id", userId)
-        .eq("is_manual", true)
         .select("id");
 
       if (deleteError) throw new Error(explainDatabaseError(deleteError.message));
       if (!deletedRows || deletedRows.length === 0) {
-        throw new Error("Indikator manual tidak ditemukan atau sudah dihapus. Muat ulang daftar indikator.");
+        throw new Error("Indikator tidak ditemukan atau sudah dihapus. Muat ulang daftar indikator.");
       }
 
       if (editingId === item.id) {
         setEditingId(null);
         setEditLabel("");
       }
-      setMessage("Indikator manual berhasil dihapus. Aktivitas yang sudah tersimpan tidak berubah.");
+      setMessage("Indikator berhasil dihapus. Aktivitas yang sudah tersimpan tidak berubah.");
       await onSaved();
     } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : "Indikator manual gagal dihapus.");
+      setError(deleteError instanceof Error ? deleteError.message : "Indikator gagal dihapus.");
     } finally {
       setRowBusyId(null);
     }
@@ -353,7 +351,7 @@ export function SkpIndicatorConfig({ userId, indicators, loading, sourceError, o
           <ol className="indicator-list">
             {indicators.map(item => {
               const label = formatIndicatorLabel(item.aspek, item.indikator);
-              const isEditing = item.is_manual && editingId === item.id;
+              const isEditing = editingId === item.id;
               const actionDisabled = busy || Boolean(sourceError) || (editingId !== null && !isEditing);
               return (
                 <li key={item.id} className="indicator-item">
@@ -362,14 +360,14 @@ export function SkpIndicatorConfig({ userId, indicators, loading, sourceError, o
                       {label}
                       {item.is_manual && <span className="indicator-manual-tag">Manual</span>}
                     </span>
-                    {item.is_manual && !isEditing && (
+                    {!isEditing && (
                       <div className="indicator-item-actions">
                         <button
                           type="button"
                           className="text-button compact-button"
                           disabled={actionDisabled}
-                          aria-label={`Edit indikator manual: ${label}`}
-                          onClick={() => startManualEdit(item)}
+                          aria-label={`Edit indikator: ${label}`}
+                          onClick={() => startIndicatorEdit(item)}
                         >
                           <Pencil size={13} aria-hidden="true" /> Edit
                         </button>
@@ -377,8 +375,8 @@ export function SkpIndicatorConfig({ userId, indicators, loading, sourceError, o
                           type="button"
                           className="danger-text-button compact-button"
                           disabled={actionDisabled}
-                          aria-label={`Hapus indikator manual: ${label}`}
-                          onClick={() => void handleManualDelete(item)}
+                          aria-label={`Hapus indikator: ${label}`}
+                          onClick={() => void handleIndicatorDelete(item)}
                         >
                           <Trash2 size={13} aria-hidden="true" />
                           {rowBusyId === item.id ? "Menghapus..." : "Hapus"}
@@ -387,9 +385,9 @@ export function SkpIndicatorConfig({ userId, indicators, loading, sourceError, o
                     )}
                   </div>
                   {isEditing && (
-                    <form className="indicator-edit-form" onSubmit={event => void handleManualUpdate(event, item)}>
+                    <form className="indicator-edit-form" onSubmit={event => void handleIndicatorUpdate(event, item)}>
                       <label>
-                        <span className="visually-hidden">Edit indikator manual</span>
+                        <span className="visually-hidden">Edit indikator</span>
                         <input
                           type="text"
                           autoComplete="off"
@@ -408,7 +406,7 @@ export function SkpIndicatorConfig({ userId, indicators, loading, sourceError, o
                         <button
                           type="submit"
                           className="primary compact-button"
-                          disabled={busy || !editLabel.trim()}
+                          disabled={busy || Boolean(sourceError) || !editLabel.trim()}
                         >
                           {rowBusyId === item.id
                             ? <RefreshCw size={13} className="spin" aria-hidden="true" />
@@ -419,12 +417,15 @@ export function SkpIndicatorConfig({ userId, indicators, loading, sourceError, o
                           type="button"
                           className="secondary compact-button"
                           disabled={busy}
-                          onClick={cancelManualEdit}
+                          onClick={cancelIndicatorEdit}
                         >
                           <X size={13} aria-hidden="true" /> Batal
                         </button>
                       </div>
-                      <span className="field-hint">Format: Aspek - Indikator Kinerja Individu.</span>
+                      <span className="field-hint">
+                        Format: Aspek - Indikator Kinerja Individu.
+                        {!item.is_manual && " Baris hasil PDF akan dibangun ulang saat PDF diunggah ulang."}
+                      </span>
                     </form>
                   )}
                 </li>
@@ -460,7 +461,7 @@ export function SkpIndicatorConfig({ userId, indicators, loading, sourceError, o
         </div>
       </form>
       <p className="field-hint">
-        Mengunggah PDF baru akan mengganti daftar indikator hasil PDF; indikator manual tetap dipertahankan. Aktivitas yang sudah tersimpan tidak berubah.
+        Indikator hasil PDF maupun manual dapat diedit atau dihapus dari daftar. Mengunggah PDF baru akan membangun ulang daftar indikator hasil PDF; indikator manual tetap dipertahankan. Aktivitas yang sudah tersimpan tidak berubah.
       </p>
 
       <form className="skp-manual-form" onSubmit={handleManualAdd}>

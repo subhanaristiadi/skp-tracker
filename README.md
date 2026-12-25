@@ -9,7 +9,7 @@ Included:
 - Supabase email/password sign-in.
 - Per-user profile (nama, NIP, Nama OPD, Bidang/Unit Kerja) edited on `/profile` and shown on the dashboard.
 - Create, list, edit, and delete SKP activities.
-- Per-user SKP indicator list generated from the uploaded annual SKP PDF (columns `ASPEK` and `INDIKATOR KINERJA INDIVIDU`), plus manually added indicators that can be edited or deleted.
+- Per-user SKP indicator list generated from the uploaded annual SKP PDF (columns `ASPEK` and `INDIKATOR KINERJA INDIVIDU`), plus manually added indicators; every indicator can be edited or deleted.
 - Activity date handling based on Asia/Makassar (WITA).
 - Optional activity start and end time (`Waktu Mulai-Selesai`).
 - Activity history paginated at 10 activities per page.
@@ -195,7 +195,7 @@ The **Indikator SKP tahunan** panel at the top of the app fills the indicator li
 - The generated list is saved per user in `public.skp_indicators` (RLS-protected, owner-only). Uploading a newer PDF upserts the extracted indicators and removes PDF-derived indicators that are no longer present in that PDF; manual indicators are kept.
 - Manual indicators are added from the **Tambah indikator manual** field in the same panel. Format: `Aspek - Indikator Kinerja Individu`, contoh: `Waktu - Terlaksananya Tugas Lain yang Diberikan Oleh Atasan Baik Secara Lisan / Tertulis`.
 - The text is split at the first ` - ` into `aspek` and `indikator`; both parts must be non-blank. The row is stored with `is_manual = true`, `sumber_file = null`, and the next `urutan` value. Duplicates already in the list are rejected. Manual rows show a **Manual** tag in the panel.
-- Manual rows have **Edit** and **Hapus** actions. **Edit** opens an inline field pre-filled with `Aspek - Indikator Kinerja Individu`; saving validates the format and duplicate labels, then updates `aspek`, `indikator`, and `updated_at` while keeping the row's `urutan`, `is_manual = true`, and `sumber_file = null`. **Hapus** asks for confirmation and deletes only that manual row. PDF-derived rows show no edit/delete controls and are replaced only by uploading a newer PDF.
+- Every row, both PDF-derived and manual, has **Edit** and **Hapus** actions. **Edit** opens an inline field pre-filled with `Aspek - Indikator Kinerja Individu`; saving validates the format and duplicate labels, then updates `aspek`, `indikator`, and `updated_at` while keeping the row's `urutan`, `is_manual`, and `sumber_file`. **Hapus** asks for confirmation and deletes only that row. Uploading a PDF again rebuilds the PDF-derived rows, so edits or deletions on PDF-derived rows are not kept across a re-upload; manual rows remain.
 - Editing or deleting an indicator changes the list used by the **Indikator SKP** dropdown for new activities. Existing activity rows keep their stored `indikator` text.
 - Active indicators appear in the panel and populate the **Indikator SKP** dropdown in **Tambah aktivitas**. Until there is at least one indicator (from the PDF or added manually), the activity form stays disabled and asks the user to upload the annual SKP PDF or add a manual indicator first.
 - Existing activity rows keep their stored `indikator` text. The edit form includes the row's current indicator even when it is no longer in the latest generated list.
@@ -244,7 +244,7 @@ The server endpoint is `POST /api/activities/photo` (the existing route is retai
 9. In Vercel → Project `skp-tracker-app` → Settings → Environment Variables, add these five **server-only** variables for Production:
     - `GOOGLE_CLIENT_ID`
     - `GOOGLE_CLIENT_SECRET`
-    - `GOOGLE_OAUTH_REDIRECT_URI` (for example `https://skp-tracker-app.vercel.app/api/google-drive/callback`)
+    - `GOOGLE_OAUTH_REDIRECT_URI` (for example `https://skp-tracker.vercel.app/api/google-drive/callback`)
     - `GOOGLE_TOKEN_ENCRYPTION_KEY` (a base64-encoded random 32-byte key)
     - `SUPABASE_SECRET_KEY` (a Supabase Secret Key; the legacy `SUPABASE_SERVICE_ROLE_KEY` is also supported)
 
@@ -257,11 +257,11 @@ The OAuth app is configured as an **External** app with Publishing status **In p
 
 Before clicking **Google Auth Platform → Audience → Publish app**, complete the Branding page for the OAuth project (`skp-tracker-app`, project number `887693026428`; OAuth client ID prefix `887693026428`). Google requires these public links on the authorized domain:
 
-- Application home page: `https://skp-tracker-app.vercel.app`
-- Application privacy policy link: `https://skp-tracker-app.vercel.app/privacy`
-- Application terms of service link: `https://skp-tracker-app.vercel.app/terms`
+- Application home page: `https://skp-tracker.vercel.app`
+- Application privacy policy link: `https://skp-tracker.vercel.app/privacy`
+- Application terms of service link: `https://skp-tracker.vercel.app/terms`
 
-The public pages `/privacy` and `/terms` are part of this repository, and the homepage links to both. The authorized domain `skp-tracker-app.vercel.app` and production callback URI `https://skp-tracker-app.vercel.app/api/google-drive/callback` are registered on the OAuth 2.0 Web client.
+The public pages `/privacy` and `/terms` are part of this repository, and the homepage links to both. The authorized domain `skp-tracker.vercel.app` and production callback URI `https://skp-tracker.vercel.app/api/google-drive/callback` are registered on the OAuth 2.0 Web client.
 
 The Drive scope (`https://www.googleapis.com/auth/drive.file`) is classified by Google as non-sensitive. Brand verification is only needed if the app name and logo should be displayed on the consent screen; otherwise Google shows the authorized domain. Do not add a shared refresh token to Vercel. Local `.env.local` must use the same OAuth client (prefix `887693026428`) as production; if local Google Drive connection is tested, register `http://localhost:3000/api/google-drive/callback` as an authorized redirect URI too.
 
@@ -363,10 +363,9 @@ This is the SKP Activity Tracker application schema, separate from the existing 
 - [ ] Uploading the annual SKP PDF generates the ASPEK + INDIKATOR KINERJA INDIVIDU list from A. UTAMA and B. TAMBAHAN.
 - [ ] The generated list is saved per user and appears in the activity form; saving an activity with one of the generated indicators succeeds.
 - [ ] Adding a manual indicator in the format `Aspek - Indikator Kinerja Individu` (for example `Waktu - Terlaksananya Tugas Lain yang Diberikan Oleh Atasan Baik Secara Lisan / Tertulis`) saves a row marked **Manual**, shows it in the indicator dropdown, and rejects invalid or duplicate entries.
-- [ ] Editing a manual indicator updates its label in the panel and the **Indikator SKP** dropdown; invalid or duplicate labels are rejected.
-- [ ] Deleting a manual indicator asks for confirmation, removes it from the panel and dropdown, and leaves other indicators and existing activities unchanged.
-- [ ] PDF-derived indicators do not show **Edit** or **Hapus** actions.
-- [ ] Uploading a newer SKP PDF replaces the PDF-derived indicators but keeps manual indicators.
+- [ ] Editing a PDF-derived or manual indicator updates its label in the panel and the **Indikator SKP** dropdown; invalid or duplicate labels are rejected and the row keeps its Manual tag/state.
+- [ ] Deleting a PDF-derived or manual indicator asks for confirmation, removes it from the panel and dropdown, and leaves other indicators and existing activities unchanged.
+- [ ] Uploading a newer SKP PDF replaces the PDF-derived indicators but keeps manual indicators; edits or deletions on PDF-derived rows are reset by the re-upload.
 - [ ] A manually created user can sign in.
 - [ ] The **Profil pengguna** page at `/profile` saves nama, NIP, Nama OPD, and Bidang/Unit Kerja; after returning to the dashboard, the header shows `Nama OPD - Bidang/Unit Kerja` under the app title and the dashboard profile card shows the check icon (tooltip `Profil sudah dilengkapi`) with the nama and NIP, or the cross icon (tooltip `Profil belum dilengkapi`) with `Nama dan NIP belum diisi` before the profile is filled.
 - [ ] Visiting `/profile` while signed out redirects back to the login page.

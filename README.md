@@ -26,6 +26,7 @@ Not included yet:
 ## Architecture decisions
 
 - App: SKP Activity Tracker.
+- Deployment: production at `https://skp-tracker.vercel.app` (Vercel project `skp-tracker-app`). The old default domain `https://skp-tracker-app.vercel.app` was removed from the Vercel project on 26 Dec 2026 to avoid confusion.
 - Database: dedicated Supabase project `skp-tracker` (`tnksnsslohnvrscdbktx`); do not reuse Finance Tracker tables or credentials.
 - Source: web only in this stage.
 - Indicator: user-selected from the per-user indicator list generated from the uploaded annual SKP PDF or added manually; no AI classification.

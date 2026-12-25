@@ -8,12 +8,12 @@ Included:
 - Next.js App Router starter using Next.js 15, React 19, TypeScript, and Supabase JS.
 - Supabase email/password sign-in.
 - Create, list, edit, and delete SKP activities.
-- Manual selection from the exact six official SKP indicators.
+- Per-user SKP indicator list generated from the uploaded annual SKP PDF (columns `ASPEK` and `INDIKATOR KINERJA INDIVIDU`).
 - Activity date handling based on Asia/Makassar (WITA).
 - Optional activity start and end time (`Waktu Mulai-Selesai`).
 - Activity history paginated at 10 activities per page.
 - NTT provincial logo on the sign-in screen, the app header, the reset-password screen, and the browser tab icon.
-- Supabase SQL migration with closed-list validation, per-user Row Level Security, and explicit Data API grants.
+- Supabase SQL migration with per-user Row Level Security, explicit Data API grants, and a per-user `skp_indicators` table.
 
 Not included yet:
 - AI extraction or n8n webhook integration.
@@ -25,7 +25,7 @@ Not included yet:
 - App: SKP Activity Tracker.
 - Database: dedicated Supabase project `skp-tracker` (`tnksnsslohnvrscdbktx`); do not reuse Finance Tracker tables or credentials.
 - Source: web only in this stage.
-- Indicator: user-selected; no AI classification.
+- Indicator: user-selected from the per-user indicator list generated from the uploaded annual SKP PDF; no AI classification.
 - Evidence: the app saves the activity first, then uploads an optional image or document to a private Google Drive folder.
 - Existing WhatsApp n8n workflow remains unchanged.
 
@@ -52,7 +52,7 @@ Not included yet:
    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
    ```
 
-5. The migrations have been applied to the connected SKP Supabase project. For a new environment, run the files in `supabase/migrations/` in filename order in its SQL Editor: `0001_initial_schema.sql`, then `20261121081113_google_drive_connections.sql`, then `20261124152200_activity_time_range.sql`.
+5. The migrations have been applied to the connected SKP Supabase project. For a new environment, run the files in `supabase/migrations/` in filename order in its SQL Editor: `0001_initial_schema.sql`, then `20261121081113_google_drive_connections.sql`, then `20261124152200_activity_time_range.sql`, then `20261225120000_user_skp_indicators.sql`.
 6. In Supabase Authentication, enable the Email provider and allow email sign-ups. Configure the email-confirmation template if confirmation is required.
 7. Run:
 
@@ -119,7 +119,7 @@ The activity history can be exported as an Excel workbook from the **Riwayat Akt
 | Tanggal | Activity date, formatted as `DD-MM-YYYY`. |
 | Waktu | Activity start-end time as `HH:MM–HH:MM`, or `-` when no time was recorded. |
 | Aktivitas | Activity description saved in SKP Tracker. |
-| Indikator SKP | The official SKP indicator selected when the activity was recorded. |
+| Indikator SKP | The SKP indicator selected from the user's generated list when the activity was recorded. |
 | Bukti | Indicates whether an evidence file (image or document) has been uploaded successfully to Google Drive. |
 
 ### Bukti status rule
@@ -155,7 +155,7 @@ Only `uploaded` is reported as **Sudah**. All other supported states are reporte
 
 ## Editing an activity
 
-- The activity owner can select **Edit** from the history list to change the activity date, the optional start-end time, the description, and the official SKP indicator.
+- The activity owner can select **Edit** from the history list to change the activity date, the optional start-end time, the description, and the SKP indicator. The edit form always includes the activity's current indicator, even if it is no longer in the latest generated list.
 - The update query is scoped to both the activity ID and signed-in user's ID, and remains subject to the existing `authenticated` UPDATE RLS policy. No service-role key, RLS-policy change, or environment variable is required; editing a time range needs the activity time-range migration described below.
 - Saving an edit updates `updated_at`. It does not alter `drive_file_id`, `drive_file_url`, or `photo_upload_status`; existing evidence files and their upload status are preserved.
 - While editing, the evidence upload and delete actions for that activity are hidden to avoid conflicting changes. The **Batal** action leaves the saved activity unchanged.
@@ -171,14 +171,27 @@ Each activity can record an optional start and end time next to its date.
 - The range is shown in the activity history and in the **Waktu** column of the monthly XLSX export.
 - Migration required: apply `supabase/migrations/20261124152200_activity_time_range.sql` (adds `waktu_mulai` and `waktu_selesai`). Existing rows keep `null`. Until it is applied, saving or listing an activity shows a hint pointing to this migration instead of a raw PostgREST error.
 
+## Indikator SKP dari PDF SKP tahunan
+
+The **Indikator SKP tahunan** panel at the top of the app generates the indicator list from the user's annual SKP PDF (the printout from Sikinerja, for example `SKP tahunan.pdf`).
+
+- The user chooses a PDF and selects **Generate indikator** (or **Perbarui dari PDF** when a list already exists). The browser sends the file to `POST /api/skp-indicators/parse` with the signed-in user's access token.
+- The server reads the PDF text and takes the `ASPEK` and `INDIKATOR KINERJA INDIVIDU` columns from the `HASIL KERJA` table, covering both **A. UTAMA** and **B. TAMBAHAN** rows. Each indicator label is stored as `<ASPEK> - <INDIKATOR KINERJA INDIVIDU>`, for example `Kuantitas - Jumlah Media Pembelajaran Berdasarkan Kompetensi`.
+- The generated list is saved per user in `public.skp_indicators` (RLS-protected, owner-only). Uploading a newer PDF upserts the extracted indicators and removes indicators that are no longer present in that PDF.
+- Active indicators appear in the panel and populate the **Indikator SKP** dropdown in **Tambah aktivitas**, the bulk import validation, and the screenshot OCR matching. Until a PDF has been uploaded, the activity form stays disabled and asks the user to upload the annual SKP PDF first.
+- Existing activity rows keep their stored `indikator` text. The edit form includes the row's current indicator even when it is no longer in the latest generated list.
+- The PDF is parsed only for indicator extraction and is not stored by the app. Limits: PDF only, maximum 5 MB and 30 pages, text-based PDF (scanned/image-only PDFs cannot be read). The table must have the `ASPEK` and `INDIKATOR KINERJA INDIVIDU` column headers.
+- Migration required: apply `supabase/migrations/20261225120000_user_skp_indicators.sql`. It creates `public.skp_indicators` with RLS policies and replaces the closed six-value check on `skp_activities.indikator` with a non-blank text check. Until the migration is applied, the app shows a hint pointing to the migration file.
+- The indicator list is stored per user, so User A's uploaded SKP does not affect User B.
+
 ## Bulk import and screenshot conversion
 
 - The **Impor banyak aktivitas** panel accepts one activity per line, in `YYYY-MM-DD | Aktivitas | Indikator SKP` format. An optional second column holds the time range: `YYYY-MM-DD | HH:MM-HH:MM | Aktivitas | Indikator SKP`. Blank lines are ignored and the whole paste is rejected with a row number when any line is malformed, so a partial import never lands in the database.
-- The indicator must match one of the six official strings exactly; the parser reports the offending row instead of guessing.
+- The indicator must match one of the labels in the user's generated indicator list exactly; the parser reports the offending row instead of guessing.
 - Imported rows are written with `photo_upload_status = 'not_required'` because no evidence file is uploaded by the import.
 - The **Konversi screenshot aktivitas** control inside that panel reads a screenshot with Tesseract OCR and turns it back into import lines. It accepts an uploaded image, a `Ctrl+V` paste (anywhere on the page, unless the caret is inside a text field), or a drag-and-drop.
 - OCR runs entirely in the browser. The engine, the WASM core, and the Indonesian/English language data are fetched from the Tesseract CDN on first use, so the first conversion needs an internet connection and takes longer than later ones. The OCR engine is loaded on demand and is not part of the page's first bundle.
-- Recognition is matched against the six indicators by word similarity, not by exact text, so ordinary OCR typos such as `jumian` for `jumlah` still resolve. A row that cannot be resolved is left out and listed under **Perlu diperiksa** rather than imported with a wrong indicator.
+- Recognition is matched against the user's generated indicator list by word similarity, not by exact text, so ordinary OCR typos such as `jumian` for `jumlah` still resolve. A row that cannot be resolved is left out and listed under **Perlu diperiksa** rather than imported with a wrong indicator. Screenshot conversion stays disabled until an indicator list exists.
 - The time badges are read: before OCR each blue pill is found by colour density and rewritten to black digits on white, while every other pixel is left alone. A badge that still fails to parse (for example `35:00` for `09:00`) leaves the time empty instead of importing a wrong one, so those rows are filled in later through **Edit**.
 - The parser tolerates the noise a screenshot carries: row numbers with or without a dot (`2 Melaksanakan …`), a time range before the activity, and the pencil icon between the columns, which OCR returns as short junk such as `[#]`, `kd`, or `Ka)` and which is stripped from both columns.
 - The converted lines are shown for review before anything is imported; **Isi ke formulir impor** copies them into the paste box and **Salin** copies them to the clipboard.
@@ -270,13 +283,29 @@ Table: `public.skp_activities`
 | waktu_mulai | time nullable | Optional activity start time (WITA wall clock, no timezone conversion) |
 | waktu_selesai | time nullable | Optional activity end time; must be later than `waktu_mulai` |
 | aktivitas | text | Activity description |
-| indikator | text | One exact official SKP indicator |
+| indikator | text | Selected SKP indicator label from the user's generated list (or a previously stored value) |
 | source | text | Defaults to `web` |
 | drive_file_id | text nullable | Google Drive file ID for the uploaded evidence file |
 | drive_file_url | text nullable | Google Drive link for the uploaded evidence file |
 | photo_upload_status | text | Legacy column name retained for compatibility; evidence states: `not_required`, `pending`, `uploaded`, `failed` |
 | created_at | timestamptz | Creation timestamp |
 | updated_at | timestamptz | Timestamp refreshed when an activity is edited |
+
+### `public.skp_indicators`
+
+Per-user indicator list generated from the uploaded annual SKP PDF.
+
+| Column | Type | Meaning |
+|---|---|---|
+| id | uuid | Primary key |
+| user_id | uuid | Supabase Auth owner (references `auth.users(id)`) |
+| aspek | text | `ASPEK` column value from the SKP PDF, e.g. `Kuantitas` |
+| indikator | text | `INDIKATOR KINERJA INDIVIDU` column value from the SKP PDF |
+| urutan | integer | Display order as found in the PDF (A. UTAMA first, then B. TAMBAHAN) |
+| sumber_file | text nullable | Name of the uploaded PDF |
+| created_at / updated_at | timestamptz | Timestamps |
+
+The unique constraint `(user_id, aspek, indikator)` lets a new upload upsert rows; rows missing from the latest PDF are deleted. RLS is enabled with SELECT/INSERT/UPDATE/DELETE policies restricted to `authenticated` and `auth.uid() = user_id`; Data API privileges are granted to `authenticated` only.
 
 ### `public.google_drive_connections`
 
@@ -298,12 +327,15 @@ This is the SKP Activity Tracker application schema, separate from the existing 
 - [x] RLS is enabled.
 - [x] SELECT, INSERT, UPDATE, DELETE policies are restricted to `authenticated` and `auth.uid() = user_id`.
 - [ ] `npm install` completes.
+- [ ] Migration `20261225120000_user_skp_indicators.sql` is applied to the connected Supabase project.
+- [ ] Uploading the annual SKP PDF generates the ASPEK + INDIKATOR KINERJA INDIVIDU list from A. UTAMA and B. TAMBAHAN.
+- [ ] The generated list is saved per user and appears in the activity, import, and screenshot forms; saving an activity with one of the generated indicators succeeds.
 - [ ] A manually created user can sign in.
 - [ ] A failed sign-in shows the password-recovery guidance, and a registered email receives a reset link that can set a new password.
-- [ ] User can save an activity with each of the six valid indicators.
+- [ ] User can save an activity with an indicator from their generated list.
 - [ ] Activity appears in history after save and page refresh.
 - [ ] A second user cannot read or modify the first user's rows (RLS test).
-- [ ] The owner can edit an activity's date, start-end time, description, and official indicator without changing its Drive metadata or evidence status.
+- [ ] The owner can edit an activity's date, start-end time, description, and indicator without changing its Drive metadata or evidence status.
 - [ ] Saving an activity with a time range stores both values, and the history plus the XLSX `Waktu` column show `10:00–11:30`.
 - [ ] Saving an activity without a time range stores `null` in both time columns, and the history shows only the date.
 - [ ] The history shows 10 activities per page; the page control, the range counter, and the first/last jumps match the number of loaded rows.
@@ -330,3 +362,4 @@ This is the SKP Activity Tracker application schema, separate from the existing 
 - The time range is a pair of wall-clock WITA clock times, not a measured interval. It is not used for duration totals, overlap detection, or reporting beyond the `Waktu` column, and it cannot cross midnight because the end must be later than the start on the same date.
 - Google Drive upload requires the one-time OAuth configuration described above; no n8n integration is used.
 - Screenshot conversion depends on OCR quality: a blurry, cropped, or heavily scaled screenshot yields poorer text, and the activity wording is taken verbatim from the image, so typos in the screenshot are imported as-is until edited. The time badges are preprocessed before OCR, but a single misread digit drops that row's time rather than importing a guess, so a few times may still need filling in afterwards.
+- Annual SKP PDF parsing is deterministic text/column extraction, not AI. It expects a text-based Sikinerja SKP printout whose `HASIL KERJA` table has the `ASPEK` and `INDIKATOR KINERJA INDIVIDU` headers. Scanned/image-only PDFs, different table layouts, or PDFs over 5 MB / 30 pages are rejected with a message. Uploaded PDFs are not stored.

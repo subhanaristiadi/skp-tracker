@@ -1,4 +1,4 @@
-import { normalizeTime, SKP_INDICATORS, validateTimeRange, type SkpIndicator } from "./skp";
+import { normalizeTime, validateTimeRange } from "./skp";
 
 /**
  * Turns OCR text from an activity screenshot into lines for the bulk import form.
@@ -13,7 +13,7 @@ export type ScreenshotRow = {
   waktu_mulai: string | null;
   waktu_selesai: string | null;
   aktivitas: string;
-  indikator: SkpIndicator;
+  indikator: string;
   /** 0..1 token-similarity score of the indicator match. */
   indikatorScore: number;
   /** 1-based line number in the OCR text where the row started. */
@@ -205,12 +205,16 @@ const SEGMENT_MARK = "\u0001";
 /** Stray punctuation OCR leaves around cell text, e.g. "=", "|", or the pencil icon's "»". */
 const EDGE_NOISE = /^[\s.,;:=+*_|–—»«“”"'`~-]+|[\s.,;:=+*_|–—»«“”"'`~-]+$/g;
 
-type IndicatorKey = { indikator: SkpIndicator; tokens: string[] };
+type IndicatorKey = { indikator: string; tokens: string[] };
 
-const INDICATOR_KEYS: IndicatorKey[] = SKP_INDICATORS.map(indikator => ({
-  indikator,
-  tokens: tokenize(indikator.split(" - ").slice(1).join(" - ") || indikator),
-}));
+/** Builds match keys from the user's own indicator labels (from the annual SKP PDF). */
+function buildIndicatorKeys(indicators: string[]): IndicatorKey[] {
+  return indicators.map(indikator => ({
+    indikator,
+    // Match on the indicator part, dropping the leading "ASPEK - " when present.
+    tokens: tokenize(indikator.split(" - ").slice(1).join(" - ") || indikator),
+  }));
+}
 
 function tokenize(text: string): string[] {
   return text
@@ -265,9 +269,9 @@ function scoreIndicator(key: IndicatorKey, text: string): number {
   return matched / key.tokens.length;
 }
 
-function bestIndicator(text: string): { key: IndicatorKey; score: number } | null {
+function bestIndicator(keys: IndicatorKey[], text: string): { key: IndicatorKey; score: number } | null {
   let best: { key: IndicatorKey; score: number } | null = null;
-  for (const key of INDICATOR_KEYS) {
+  for (const key of keys) {
     const score = scoreIndicator(key, text);
     if (!best || score > best.score) best = { key, score };
   }
@@ -286,9 +290,10 @@ function splitContinuation(
   line: string,
   indicatorText: string,
   rowText: string,
+  keys: IndicatorKey[],
 ): { activity: string; indicator: string } {
-  let candidate = bestIndicator(indicatorText);
-  if (!candidate || candidate.score === 0) candidate = bestIndicator(rowText);
+  let candidate = bestIndicator(keys, indicatorText);
+  if (!candidate || candidate.score === 0) candidate = bestIndicator(keys, rowText);
   if (!candidate || candidate.score === 0) return { activity: line, indicator: "" };
 
   const already = tokenize(indicatorText);
@@ -378,11 +383,11 @@ const ANCHOR_SIMILARITY = 0.75;
  * merely contains indicator words is not enough: it would also let the tail start
  * inside the activity.
  */
-function splitTrailingIndicator(text: string): { aktivitas: string; indikator: string } {
+function splitTrailingIndicator(text: string, keys: IndicatorKey[]): { aktivitas: string; indikator: string } {
   const tokens = text.split(/\s+/).filter(Boolean);
   if (tokens.length < 2) return { aktivitas: text, indikator: "" };
 
-  const candidate = bestIndicator(text);
+  const candidate = bestIndicator(keys, text);
   if (!candidate || candidate.score === 0) return { aktivitas: text, indikator: "" };
 
   const openingToken = candidate.key.tokens[0];
@@ -430,7 +435,7 @@ type Draft = {
   indicatorParts: string[];
 };
 
-function finalizeDraft(draft: Draft): { row: ScreenshotRow | null; warning: string | null } {
+function finalizeDraft(draft: Draft, keys: IndicatorKey[]): { row: ScreenshotRow | null; warning: string | null } {
   let waktuMulai: string | null = null;
   let waktuSelesai: string | null = null;
 
@@ -447,7 +452,7 @@ function finalizeDraft(draft: Draft): { row: ScreenshotRow | null; warning: stri
 
   const aktivitas = cleanActivity(rawActivity);
   const indicatorText = draft.indicatorParts.join(" ");
-  const candidate = bestIndicator(indicatorText);
+  const candidate = bestIndicator(keys, indicatorText);
 
   if (!aktivitas) {
     return { row: null, warning: `Baris ${draft.sourceLine}: aktivitas kosong setelah pembersihan, dilewati.` };
@@ -487,7 +492,16 @@ export function formatScreenshotRow(row: ScreenshotRow): string {
   return parts.join(" | ");
 }
 
-export function parseActivityScreenshotText(text: string): ScreenshotParseResult {
+export function parseActivityScreenshotText(text: string, indicators: string[]): ScreenshotParseResult {
+  const keys = buildIndicatorKeys(indicators);
+  if (keys.length === 0) {
+    return {
+      lines: [],
+      rows: [],
+      warnings: ["Belum ada daftar indikator SKP. Unggah PDF SKP tahunan terlebih dahulu."],
+    };
+  }
+
   const warnings: string[] = [];
   const drafts: Draft[] = [];
 
@@ -524,7 +538,7 @@ export function parseActivityScreenshotText(text: string): ScreenshotParseResult
         activityText = stripTrailingArtifacts(segments.slice(0, -1).join(" "));
         indicatorText = segments[segments.length - 1];
       } else if (segments.length === 1) {
-        const split = splitTrailingIndicator(segments[0]);
+        const split = splitTrailingIndicator(segments[0], keys);
         activityText = split.aktivitas;
         indicatorText = split.indikator;
       }
@@ -544,14 +558,14 @@ export function parseActivityScreenshotText(text: string): ScreenshotParseResult
 
     const indicatorSoFar = current.indicatorParts.join(" ");
     const rowText = [...current.activityParts, indicatorSoFar].join(" ");
-    const split = splitContinuation(line, indicatorSoFar, rowText);
+    const split = splitContinuation(line, indicatorSoFar, rowText, keys);
     if (split.indicator) current.indicatorParts.push(split.indicator);
     if (split.activity.trim()) current.activityParts.push(split.activity);
   }
 
   const rows: ScreenshotRow[] = [];
   for (const draft of drafts) {
-    const { row, warning } = finalizeDraft(draft);
+    const { row, warning } = finalizeDraft(draft, keys);
     if (warning) warnings.push(warning);
     if (row) rows.push(row);
   }

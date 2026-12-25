@@ -6,10 +6,11 @@ import type { Session } from "@supabase/supabase-js";
 import { Check, Download, ExternalLink, LogOut, Paperclip, Pencil, Plus, RefreshCw, Trash2, Upload, X } from "lucide-react";
 import { HistoryPagination } from "@/components/history-pagination";
 import { ScreenshotImport } from "@/components/screenshot-import";
+import { SkpIndicatorConfig } from "@/components/skp-indicator-config";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { TimeRangeSlider } from "@/components/time-range-slider";
 import { supabase } from "@/lib/supabase";
-import { defaultTimeRange, EVIDENCE_ACCEPT, explainDatabaseError, formatDate, formatMonth, formatTimeRange, normalizeTime, parseImportLines, SKP_INDICATORS, SkpActivity, SkpIndicator, todayInMakassar, toDatabaseTime, validateEvidenceFile, validateTimeRange } from "@/lib/skp";
+import { defaultTimeRange, EVIDENCE_ACCEPT, explainDatabaseError, formatDate, formatIndicatorLabel, formatMonth, formatTimeRange, normalizeTime, parseImportLines, SkpActivity, SkpIndicatorRecord, todayInMakassar, toDatabaseTime, validateEvidenceFile, validateTimeRange } from "@/lib/skp";
 
 const HISTORY_PAGE_SIZE = 10;
 
@@ -17,6 +18,9 @@ export default function HomePage() {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [activities, setActivities] = useState<SkpActivity[]>([]);
+  const [indicators, setIndicators] = useState<SkpIndicatorRecord[]>([]);
+  const [indicatorsLoading, setIndicatorsLoading] = useState(false);
+  const [indicatorConfigError, setIndicatorConfigError] = useState("");
   const [historyPage, setHistoryPage] = useState(1);
   const historyListRef = useRef<HTMLDivElement | null>(null);
   const [email, setEmail] = useState("");
@@ -28,7 +32,7 @@ export default function HomePage() {
   const [activity, setActivity] = useState("");
   const [date, setDate] = useState("");
   const [timeRange, setTimeRange] = useState(() => defaultTimeRange());
-  const [indicator, setIndicator] = useState<SkpIndicator | "">("");
+  const [indicator, setIndicator] = useState("");
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ message: string; folderUrl?: string }>({ message: "" });
   const { message } = notice;
@@ -47,7 +51,7 @@ export default function HomePage() {
   const [editActivity, setEditActivity] = useState("");
   const [editDate, setEditDate] = useState("");
   const [editTimeRange, setEditTimeRange] = useState({ start: "", end: "" });
-  const [editIndicator, setEditIndicator] = useState<SkpIndicator | "">("");
+  const [editIndicator, setEditIndicator] = useState("");
   const [updatingActivityId, setUpdatingActivityId] = useState<string | null>(null);
   const [deleteCandidate, setDeleteCandidate] = useState<SkpActivity | null>(null);
   const [deletingActivityId, setDeletingActivityId] = useState<string | null>(null);
@@ -101,6 +105,43 @@ export default function HomePage() {
   }, []);
 
   const userId = session?.user.id;
+
+  const indicatorLabels = useMemo(
+    () => Array.from(new Set(indicators.map(item => formatIndicatorLabel(item.aspek, item.indikator)))),
+    [indicators],
+  );
+
+  const loadIndicators = useCallback(async () => {
+    if (!supabase || !userId) {
+      setIndicators([]);
+      setIndicatorConfigError("");
+      return;
+    }
+
+    setIndicatorsLoading(true);
+    const { data, error: queryError } = await supabase
+      .from("skp_indicators")
+      .select("id,aspek,indikator,urutan,sumber_file,updated_at")
+      .order("urutan", { ascending: true })
+      .order("created_at", { ascending: true });
+    setIndicatorsLoading(false);
+
+    if (queryError) {
+      setIndicatorConfigError(explainDatabaseError(queryError.message));
+    } else {
+      setIndicators((data ?? []) as SkpIndicatorRecord[]);
+      setIndicatorConfigError("");
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    void loadIndicators();
+  }, [loadIndicators]);
+
+  // Re-uploading the PDF can remove an option that was selected in the add form.
+  useEffect(() => {
+    setIndicator(current => (current && !indicatorLabels.includes(current) ? "" : current));
+  }, [indicatorLabels]);
 
   const loadGoogleDriveStatus = useCallback(async () => {
     if (!supabase || !session) return;
@@ -318,6 +359,10 @@ export default function HomePage() {
       setError("Lengkapi aktivitas dan pilih indikator.");
       return;
     }
+    if (!indicatorLabels.includes(indicator)) {
+      setError("Indikator SKP tidak ada pada daftar indikator akun ini. Pilih ulang indikator atau unggah PDF SKP tahunan terbaru.");
+      return;
+    }
 
     const timeError = validateTimeRange(timeRange.start, timeRange.end);
     if (timeError) {
@@ -396,7 +441,7 @@ export default function HomePage() {
       return;
     }
 
-    const parsed = parseImportLines(importText);
+    const parsed = parseImportLines(importText, indicatorLabels);
     if ("error" in parsed) {
       setError(parsed.error);
       return;
@@ -598,6 +643,8 @@ export default function HomePage() {
   async function signOut() {
     if (supabase) await supabase.auth.signOut();
     setActivities([]);
+    setIndicators([]);
+    setIndicatorConfigError("");
     cancelEdit();
   }
 
@@ -689,7 +736,23 @@ export default function HomePage() {
       </section>
 
       <section className="panel">
-        <div className="section-heading"><div><h2>Tambah aktivitas</h2><p className="muted">Pilih indikator resmi secara manual.</p></div></div>
+        <div className="section-heading">
+          <div>
+            <h2>Indikator SKP tahunan</h2>
+            <p className="muted">Generate daftar indikator dari PDF SKP tahunan Anda. Aplikasi mengambil kolom ASPEK dan INDIKATOR KINERJA INDIVIDU pada tabel HASIL KERJA bagian A. UTAMA dan B. TAMBAHAN.</p>
+          </div>
+        </div>
+        <SkpIndicatorConfig
+          userId={session.user.id}
+          indicators={indicators}
+          loading={indicatorsLoading}
+          sourceError={indicatorConfigError}
+          onSaved={loadIndicators}
+        />
+      </section>
+
+      <section className="panel">
+        <div className="section-heading"><div><h2>Tambah aktivitas</h2><p className="muted">Pilih indikator hasil generate dari PDF SKP tahunan Anda.</p></div></div>
         <form onSubmit={saveActivity} className="form-grid">
           <label className="full">Aktivitas<textarea value={activity} onChange={e=>setActivity(e.target.value)} placeholder="Contoh: Menyusun lesson plan untuk unit kompetensi..." rows={3} required /></label>
           <label>Tanggal<input type="date" value={date || todayInMakassar()} onChange={e=>setDate(e.target.value)} required /></label>
@@ -698,10 +761,11 @@ export default function HomePage() {
             <span className="field-hint">Waktu mulai dan selesai aktivitas. Kosongkan kedua kolom bila tidak perlu dicatat.</span>
           </div>
           <label className="full">Indikator SKP
-            <select value={indicator} onChange={e=>setIndicator(e.target.value as SkpIndicator)} required>
-              <option value="">Pilih satu indikator</option>
-              {SKP_INDICATORS.map((item, index)=><option key={item} value={item}>{index+1}. {item}</option>)}
+            <select value={indicator} onChange={e=>setIndicator(e.target.value)} required disabled={indicatorLabels.length === 0}>
+              <option value="">{indicatorLabels.length === 0 ? "Unggah PDF SKP tahunan terlebih dahulu" : "Pilih satu indikator"}</option>
+              {indicatorLabels.map((item, index)=><option key={item} value={item}>{index+1}. {item}</option>)}
             </select>
+            <span className="field-hint">Daftar ini berasal dari PDF SKP tahunan yang diunggah pada panel Indikator SKP tahunan.</span>
           </label>
           <label className="full">Bukti pendukung (opsional)
             <input
@@ -713,7 +777,7 @@ export default function HomePage() {
             <span className="field-hint">Gambar (JPG, PNG, WebP), PDF, Word (DOC/DOCX), Excel (XLS/XLSX), atau PowerPoint (PPT/PPTX) · Maksimal 4 MB. File diunggah ke folder bulan aktivitas di Google Drive Anda setelah aktivitas tersimpan.</span>
           </label>
           {evidence && <div className="full selected-evidence"><Paperclip size={15}/><span>{evidence.name}</span><button type="button" className="text-button" onClick={()=>setEvidence(null)}>Hapus</button></div>}
-          <div className="full actions"><button className="primary" type="submit" disabled={saving || uploadingActivityId !== null}><Plus size={16}/>{saving ? "Menyimpan aktivitas..." : uploadingActivityId ? "Mengunggah bukti..." : "Simpan aktivitas"}</button></div>
+          <div className="full actions"><button className="primary" type="submit" disabled={saving || uploadingActivityId !== null || indicatorLabels.length === 0}><Plus size={16}/>{saving ? "Menyimpan aktivitas..." : uploadingActivityId ? "Mengunggah bukti..." : "Simpan aktivitas"}</button></div>
         </form>
         {message && <p className="alert success" role="status">{message}{notice.folderUrl && <> <a href={notice.folderUrl} target="_blank" rel="noreferrer">Buka folder Google Drive <ExternalLink size={13}/></a></>}</p>}
         {deletedEvidenceReminder && (
@@ -732,7 +796,7 @@ export default function HomePage() {
 
       <section className="panel">
         <div className="section-heading"><div><h2>Impor banyak aktivitas</h2><p className="muted">Tempelkan beberapa baris sekaligus. Satu baris satu aktivitas, dipisahkan tanda <code>|</code>. Bukti dukung tidak diunggah pada impor ini.</p></div></div>
-        <ScreenshotImport onUse={setImportText} />
+        <ScreenshotImport onUse={setImportText} indicators={indicatorLabels} />
         <form onSubmit={importActivities} className="form-grid">
           <label className="full">Daftar aktivitas
             <textarea
@@ -742,10 +806,10 @@ export default function HomePage() {
               placeholder={"Tanggal | Aktivitas | Indikator SKP\n2026-12-07 | Mempelajari materi pembelajaran Excel di nglikidata.com | Kuantitas - Jumlah Media Pembelajaran Berdasarkan Kompetensi\n\nDengan waktu opsional di kolom kedua:\n2026-12-07 | 09:00-11:30 | Mempelajari materi pembelajaran Excel di nglikidata.com | Kuantitas - Jumlah Media Pembelajaran Berdasarkan Kompetensi"}
               required
             />
-            <span className="field-hint">Format tanggal YYYY-MM-DD. Nama indikator harus sama persis dengan pilihan pada formulir Tambah aktivitas. Baris kosong diabaikan.</span>
+            <span className="field-hint">Format tanggal YYYY-MM-DD. Nama indikator harus sama persis dengan daftar indikator SKP Anda (hasil generate dari PDF SKP tahunan). Baris kosong diabaikan.</span>
           </label>
           <div className="full actions">
-            <button className="primary" type="submit" disabled={importing || saving}><Plus size={16}/>{importing ? "Mengimpor..." : "Impor semua aktivitas"}</button>
+            <button className="primary" type="submit" disabled={importing || saving || indicatorLabels.length === 0}><Plus size={16}/>{importing ? "Mengimpor..." : "Impor semua aktivitas"}</button>
           </div>
         </form>
         {error && <p className="alert error">{error}</p>}
@@ -790,9 +854,9 @@ export default function HomePage() {
                   <TimeRangeSlider start={editTimeRange.start} end={editTimeRange.end} onChange={(start, end) => setEditTimeRange({ start, end })} />
                 </div>
                 <label className="full">Indikator SKP
-                  <select value={editIndicator} onChange={event => setEditIndicator(event.target.value as SkpIndicator)} required>
+                  <select value={editIndicator} onChange={event => setEditIndicator(event.target.value)} required>
                     <option value="">Pilih satu indikator</option>
-                    {SKP_INDICATORS.map((value, index) => <option key={value} value={value}>{index + 1}. {value}</option>)}
+                    {Array.from(new Set([...indicatorLabels, item.indikator])).map((value, index) => <option key={value} value={value}>{index + 1}. {value}</option>)}
                   </select>
                 </label>
                 <div className="full edit-note">Bukti dukung yang sudah tersimpan tidak diubah.</div>

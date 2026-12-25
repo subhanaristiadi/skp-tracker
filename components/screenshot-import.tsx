@@ -17,6 +17,8 @@ const STATUS_LABELS: Record<string, string> = {
 
 type ScreenshotImportProps = {
   onUse: (text: string) => void;
+  /** Indicator labels configured from the user's annual SKP PDF. */
+  indicators: string[];
 };
 
 function readAsDataUrl(file: File): Promise<string> {
@@ -55,8 +57,9 @@ async function prepareImage(file: File): Promise<HTMLCanvasElement> {
   return canvas;
 }
 
-export function ScreenshotImport({ onUse }: ScreenshotImportProps) {
+export function ScreenshotImport({ onUse, indicators }: ScreenshotImportProps) {
   const [fileName, setFileName] = useState("");
+  const noIndicators = indicators.length === 0;
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [status, setStatus] = useState("");
@@ -76,6 +79,10 @@ export function ScreenshotImport({ onUse }: ScreenshotImportProps) {
     setWarnings([]);
     setRawText("");
     setCopied(false);
+    if (indicators.length === 0) {
+      setError("Daftar indikator SKP belum tersedia. Unggah PDF SKP tahunan terlebih dahulu.");
+      return;
+    }
     setFileName(file.name || "gambar-tempelan.png");
     setBusy(true);
     setProgress(0);
@@ -95,7 +102,7 @@ export function ScreenshotImport({ onUse }: ScreenshotImportProps) {
 
       try {
         const { data } = await worker.recognize(image);
-        const result = parseActivityScreenshotText(data.text);
+        const result = parseActivityScreenshotText(data.text, indicators);
         setRawText(data.text);
         setRows(result.rows);
         setLines(result.lines);
@@ -116,7 +123,7 @@ export function ScreenshotImport({ onUse }: ScreenshotImportProps) {
       setBusy(false);
       setStatus("");
     }
-  }, []);
+  }, [indicators]);
 
   // Ctrl+V anywhere on the page pastes a copied screenshot, but never steals a
   // paste aimed at the import textarea or another field.
@@ -179,7 +186,7 @@ export function ScreenshotImport({ onUse }: ScreenshotImportProps) {
           className="visually-hidden"
           type="file"
           accept="image/*"
-          disabled={busy}
+          disabled={busy || noIndicators}
           onChange={event => {
             const file = event.target.files?.[0];
             event.target.value = "";
@@ -190,14 +197,16 @@ export function ScreenshotImport({ onUse }: ScreenshotImportProps) {
         <div className="screenshot-drop-text">
           <strong>Konversi screenshot aktivitas</strong>
           <span className="field-hint">
-            Pilih gambar, tempel dengan Ctrl+V, atau seret ke sini. Teks dibaca di browser Anda; pemakaian pertama mengunduh data bahasa.
+            {noIndicators
+              ? "Unggah PDF SKP tahunan terlebih dahulu agar indikator hasil OCR dapat dicocokkan dengan daftar indikator Anda."
+              : "Pilih gambar, tempel dengan Ctrl+V, atau seret ke sini. Teks dibaca di browser Anda; pemakaian pertama mengunduh data bahasa."}
           </span>
         </div>
         <button
           className="secondary"
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          disabled={busy}
+          disabled={busy || noIndicators}
         >
           {busy ? <Loader2 size={15} className="spin" aria-hidden="true" /> : <Upload size={15} aria-hidden="true" />}
           {busy ? "Memproses..." : "Pilih gambar"}

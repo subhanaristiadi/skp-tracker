@@ -1,12 +1,4 @@
-export const SKP_INDICATORS = [
-  "Kuantitas - Jumlah Kebutuhan Pelatihan yang Teridentifikasi",
-  "Kuantitas - Jumlah Rencana Pelatihan / Lesson Plan per Unit Kompetensi",
-  "Kuantitas - Jumlah Dokumen Administrasi dan Operasional UPTD LK",
-  "Kuantitas - Jumlah Media Pembelajaran Berdasarkan Kompetensi",
-  "Kuantitas - Jumlah Koordinasi Pelatihan Kerja Pusat dan Kabupaten/Kota",
-  "Waktu - Terlaksananya Tugas Lain yang Diberikan Oleh Atasan Baik Secara Lisan / Tertulis",
-] as const;
-
+export const MAX_SKP_PDF_SIZE = 5 * 1024 * 1024;
 export const MAX_EVIDENCE_FILE_SIZE = 4 * 1024 * 1024;
 export const EVIDENCE_ACCEPT = [
   ".jpg", ".jpeg", ".png", ".webp",
@@ -29,13 +21,25 @@ export function validateEvidenceFile(file: File): string | null {
   return null;
 }
 
-export type SkpIndicator = (typeof SKP_INDICATORS)[number];
+export type SkpIndicatorRecord = {
+  id: string;
+  aspek: string;
+  indikator: string;
+  urutan: number;
+  sumber_file: string | null;
+  updated_at: string;
+};
+
+/** Indicator text stored on an activity: "ASPEK - INDIKATOR KINERJA INDIVIDU". */
+export function formatIndicatorLabel(aspek: string, indikator: string): string {
+  return `${aspek.trim()} - ${indikator.trim()}`;
+}
 
 export type SkpActivity = {
   id: string;
   tanggal: string;
   aktivitas: string;
-  indikator: SkpIndicator;
+  indikator: string;
   photo_upload_status: "not_required" | "pending" | "uploaded" | "failed";
   drive_file_url: string | null;
   waktu_mulai: string | null;
@@ -147,9 +151,18 @@ export function toDatabaseTime(value: string): string | null {
 const TIME_COLUMN_HINT =
   "Kolom waktu belum tersedia di database. Jalankan migration supabase/migrations/20261124152200_activity_time_range.sql di SQL Editor Supabase, lalu muat ulang halaman.";
 
+const INDICATOR_TABLE_HINT =
+  "Tabel indikator SKP belum tersedia di database. Jalankan migration supabase/migrations/20261225120000_user_skp_indicators.sql di SQL Editor Supabase, lalu muat ulang halaman.";
+
+const INDICATOR_CONSTRAINT_HINT =
+  "Indikator dari SKP tahunan belum dapat disimpan pada aktivitas. Jalankan migration supabase/migrations/20261225120000_user_skp_indicators.sql di SQL Editor Supabase, lalu muat ulang halaman.";
+
 /** Turns a PostgREST "column does not exist" error into an actionable hint. */
 export function explainDatabaseError(message: string): string {
-  return /waktu_(mulai|selesai)/i.test(message) ? TIME_COLUMN_HINT : message;
+  if (/waktu_(mulai|selesai)/i.test(message)) return TIME_COLUMN_HINT;
+  if (/skp_indicators/i.test(message)) return INDICATOR_TABLE_HINT;
+  if (/skp_activities_indikator_check/i.test(message)) return INDICATOR_CONSTRAINT_HINT;
+  return message;
 }
 
 export type ImportRow = {
@@ -157,7 +170,7 @@ export type ImportRow = {
   waktu_mulai: string | null;
   waktu_selesai: string | null;
   aktivitas: string;
-  indikator: SkpIndicator;
+  indikator: string;
 };
 
 const IMPORT_TIME_RANGE = /^(\d{1,2}:\d{2})\s*[–—-]\s*(\d{1,2}:\d{2})$/;
@@ -172,7 +185,11 @@ const IMPORT_TIME_RANGE = /^(\d{1,2}:\d{2})\s*[–—-]\s*(\d{1,2}:\d{2})$/;
  * The second field is read as a time range only when it looks like one, so an
  * activity that starts with a time of day that is not a range still parses.
  */
-export function parseImportLines(text: string): ImportRow[] | { error: string } {
+export function parseImportLines(text: string, indicators: string[]): ImportRow[] | { error: string } {
+  if (indicators.length === 0) {
+    return { error: "Belum ada daftar indikator SKP. Unggah PDF SKP tahunan terlebih dahulu." };
+  }
+
   const lines = text.split(/\r?\n/).map(line => line.trim()).filter(line => line.length > 0);
   const results: ImportRow[] = [];
 
@@ -210,8 +227,8 @@ export function parseImportLines(text: string): ImportRow[] | { error: string } 
       return { error: `Baris ${rowNumber}: aktivitas tidak boleh kosong.` };
     }
 
-    if (!SKP_INDICATORS.includes(indikator as SkpIndicator)) {
-      return { error: `Baris ${rowNumber}: indikator belum cocok dengan daftar indikator SKP. Salin persis dari formulir Tambah aktivitas.` };
+    if (!indicators.includes(indikator)) {
+      return { error: `Baris ${rowNumber}: indikator belum cocok dengan daftar indikator SKP Anda. Salin persis dari formulir Tambah aktivitas.` };
     }
 
     let waktuMulai: string | null = null;
@@ -233,7 +250,7 @@ export function parseImportLines(text: string): ImportRow[] | { error: string } 
       waktu_mulai: waktuMulai,
       waktu_selesai: waktuSelesai,
       aktivitas,
-      indikator: indikator as SkpIndicator,
+      indikator,
     });
   }
 

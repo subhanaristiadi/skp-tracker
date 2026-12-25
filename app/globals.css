@@ -220,3 +220,15 @@
 .ocr-raw summary{cursor:pointer;font-weight:600}
 .ocr-raw pre{margin:8px 0 0;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--surface-soft);color:var(--text);font-family:Consolas,Monaco,monospace;font-size:11px;line-height:1.55;white-space:pre-wrap;max-height:240px;overflow:auto}
 @media(max-width:650px){.screenshot-drop{align-items:flex-start}.ocr-result-head{align-items:flex-start}.ocr-result-actions{width:100%}.ocr-result-actions button{flex:1}}
+
+/* Indikator SKP dari PDF SKP tahunan */
+.skp-indicator-config{display:grid;gap:14px}
+.skp-indicator-config>.field-hint{margin:0}
+.skp-indicator-config>.empty{padding:16px;text-align:left}
+.indicator-summary{display:grid;gap:8px}
+.indicator-summary .field-hint{margin:0}
+.indicator-list{display:grid;gap:8px;margin:0;padding:14px 14px 14px 34px;border:1px solid var(--line);border-radius:10px;background:var(--surface-soft);font-size:13px;line-height:1.5}
+.skp-pdf-form{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.skp-pdf-form label{display:grid;gap:8px;font-weight:600;font-size:13px;flex:1;min-width:240px}
+.skp-pdf-actions{display:flex;gap:9px;align-items:center;align-self:flex-end}
+@media(max-width:650px){.skp-pdf-actions{width:100%}.skp-pdf-actions button{width:100%}}

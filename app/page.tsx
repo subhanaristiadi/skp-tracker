@@ -5,12 +5,11 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "re
 import type { Session } from "@supabase/supabase-js";
 import { Check, Download, ExternalLink, LogOut, Paperclip, Pencil, Plus, RefreshCw, Trash2, Upload, X } from "lucide-react";
 import { HistoryPagination } from "@/components/history-pagination";
-import { ScreenshotImport } from "@/components/screenshot-import";
 import { SkpIndicatorConfig } from "@/components/skp-indicator-config";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { TimeRangeSlider } from "@/components/time-range-slider";
 import { supabase } from "@/lib/supabase";
-import { defaultTimeRange, EVIDENCE_ACCEPT, explainDatabaseError, formatDate, formatIndicatorLabel, formatMonth, formatTimeRange, normalizeTime, parseImportLines, SkpActivity, SkpIndicatorRecord, todayInMakassar, toDatabaseTime, validateEvidenceFile, validateTimeRange } from "@/lib/skp";
+import { defaultTimeRange, EVIDENCE_ACCEPT, explainDatabaseError, formatDate, formatIndicatorLabel, formatMonth, formatTimeRange, normalizeTime, SkpActivity, SkpIndicatorRecord, todayInMakassar, toDatabaseTime, validateEvidenceFile, validateTimeRange } from "@/lib/skp";
 
 const HISTORY_PAGE_SIZE = 10;
 
@@ -61,8 +60,6 @@ export default function HomePage() {
   } | null>(null);
   const [googleDriveConnected, setGoogleDriveConnected] = useState<boolean | null>(null);
   const [googleDriveBusy, setGoogleDriveBusy] = useState(false);
-  const [importText, setImportText] = useState("");
-  const [importing, setImporting] = useState(false);
 
   // The history only shows the selected reporting month; a cleared picker shows every month.
   const monthlyActivities = useMemo(
@@ -431,51 +428,6 @@ export default function HomePage() {
     await loadActivities();
   }
 
-  async function importActivities(event: FormEvent) {
-    event.preventDefault();
-    setError("");
-    setMessage("");
-
-    if (!supabase || !userId) {
-      setError("Sesi login tidak tersedia. Silakan login kembali.");
-      return;
-    }
-
-    const parsed = parseImportLines(importText, indicatorLabels);
-    if ("error" in parsed) {
-      setError(parsed.error);
-      return;
-    }
-
-    setImporting(true);
-    const { error: insertError } = await supabase
-      .from("skp_activities")
-      .insert(parsed.map(row => ({
-        user_id: userId,
-        tanggal: row.tanggal,
-        aktivitas: row.aktivitas,
-        indikator: row.indikator,
-        waktu_mulai: row.waktu_mulai,
-        waktu_selesai: row.waktu_selesai,
-        source: "web",
-        photo_upload_status: "not_required",
-      })));
-    setImporting(false);
-
-    if (insertError) {
-      setError(explainDatabaseError(insertError.message));
-      return;
-    }
-
-    const months = Array.from(new Set(parsed.map(row => row.tanggal.slice(0, 7)))).sort();
-    setImportText("");
-    setHistoryPage(1);
-    if (!months.includes(reportMonth)) setReportMonth(months[months.length - 1]);
-    setMessage(`${parsed.length} aktivitas berhasil diimpor tanpa bukti dukung.`);
-
-    await loadActivities();
-  }
-
   async function deleteActivity(item: SkpActivity) {
     if (!supabase || !userId) {
       setError("Sesi login tidak tersedia. Silakan login kembali.");
@@ -791,27 +743,6 @@ export default function HomePage() {
             )}
           </div>
         )}
-        {error && <p className="alert error">{error}</p>}
-      </section>
-
-      <section className="panel">
-        <div className="section-heading"><div><h2>Impor banyak aktivitas</h2><p className="muted">Tempelkan beberapa baris sekaligus. Satu baris satu aktivitas, dipisahkan tanda <code>|</code>. Bukti dukung tidak diunggah pada impor ini.</p></div></div>
-        <ScreenshotImport onUse={setImportText} indicators={indicatorLabels} />
-        <form onSubmit={importActivities} className="form-grid">
-          <label className="full">Daftar aktivitas
-            <textarea
-              value={importText}
-              onChange={e=>setImportText(e.target.value)}
-              rows={7}
-              placeholder={"Tanggal | Aktivitas | Indikator SKP\n2026-12-07 | Mempelajari materi pembelajaran Excel di nglikidata.com | Kuantitas - Jumlah Media Pembelajaran Berdasarkan Kompetensi\n\nDengan waktu opsional di kolom kedua:\n2026-12-07 | 09:00-11:30 | Mempelajari materi pembelajaran Excel di nglikidata.com | Kuantitas - Jumlah Media Pembelajaran Berdasarkan Kompetensi"}
-              required
-            />
-            <span className="field-hint">Format tanggal YYYY-MM-DD. Nama indikator harus sama persis dengan daftar indikator SKP Anda (hasil generate dari PDF SKP tahunan). Baris kosong diabaikan.</span>
-          </label>
-          <div className="full actions">
-            <button className="primary" type="submit" disabled={importing || saving || indicatorLabels.length === 0}><Plus size={16}/>{importing ? "Mengimpor..." : "Impor semua aktivitas"}</button>
-          </div>
-        </form>
         {error && <p className="alert error">{error}</p>}
       </section>
 

@@ -195,31 +195,9 @@
 .login-theme-toggle{position:absolute;top:18px;right:18px;z-index:2;box-shadow:0 6px 18px #052b3d40}
 @media(max-width:650px){.login-theme-toggle{top:12px;right:12px}}
 
-/* Konversi screenshot aktivitas */
-.screenshot-import{display:grid;gap:12px;margin-bottom:18px}
-.screenshot-drop{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px;border:1px dashed var(--line-strong);border-radius:10px;background:var(--surface-tint)}
-.screenshot-drop.dragging{border-color:var(--accent);background:var(--chip-bg-hover)}
-.screenshot-drop.busy{opacity:.75}
-.screenshot-drop-text{display:grid;gap:4px;flex:1;min-width:220px}
-.screenshot-drop-text strong{font-size:13px}
-.screenshot-drop>svg{color:var(--accent);flex:0 0 auto}
+/* Animasi pemuatan */
 .spin{animation:skp-spin 1s linear infinite}
 @keyframes skp-spin{to{transform:rotate(360deg)}}
-.ocr-progress{display:grid;gap:6px}
-.ocr-progress-track{height:6px;border-radius:999px;background:var(--track-bg);overflow:hidden}
-.ocr-progress-fill{display:block;height:100%;border-radius:999px;background:var(--accent-fill);transition:width .2s ease}
-.ocr-result{display:grid;gap:10px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--surface-soft)}
-.ocr-result-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.ocr-result-head strong{font-size:13px}
-.ocr-result-actions{display:flex;gap:8px;flex-wrap:wrap}
-.ocr-lines{margin:0;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--field-bg);color:var(--text);font-family:Consolas,Monaco,monospace;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-word;max-height:280px;overflow:auto}
-.ocr-warnings{padding:12px 14px;border:1px solid var(--warn-line);border-radius:10px;background:var(--warn-bg);color:var(--warn-text);font-size:12px;line-height:1.55}
-.ocr-warnings strong{display:block;margin-bottom:6px}
-.ocr-warnings ul{margin:0;padding-left:18px}
-.ocr-raw{font-size:12px;color:var(--muted)}
-.ocr-raw summary{cursor:pointer;font-weight:600}
-.ocr-raw pre{margin:8px 0 0;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--surface-soft);color:var(--text);font-family:Consolas,Monaco,monospace;font-size:11px;line-height:1.55;white-space:pre-wrap;max-height:240px;overflow:auto}
-@media(max-width:650px){.screenshot-drop{align-items:flex-start}.ocr-result-head{align-items:flex-start}.ocr-result-actions{width:100%}.ocr-result-actions button{flex:1}}
 
 /* Indikator SKP dari PDF SKP tahunan */
 .skp-indicator-config{display:grid;gap:14px}

@@ -9,7 +9,7 @@ Included:
 - Supabase email/password sign-in.
 - Per-user profile (nama, NIP, Nama OPD, Bidang/Unit Kerja) edited on `/profile` and shown on the dashboard.
 - Create, list, edit, and delete SKP activities.
-- Per-user SKP indicator list generated from the uploaded annual SKP PDF (columns `ASPEK` and `INDIKATOR KINERJA INDIVIDU`), plus an option to add indicators manually.
+- Per-user SKP indicator list generated from the uploaded annual SKP PDF (columns `ASPEK` and `INDIKATOR KINERJA INDIVIDU`), plus manually added indicators that can be edited or deleted.
 - Activity date handling based on Asia/Makassar (WITA).
 - Optional activity start and end time (`Waktu Mulai-Selesai`).
 - Activity history paginated at 10 activities per page.
@@ -195,6 +195,8 @@ The **Indikator SKP tahunan** panel at the top of the app fills the indicator li
 - The generated list is saved per user in `public.skp_indicators` (RLS-protected, owner-only). Uploading a newer PDF upserts the extracted indicators and removes PDF-derived indicators that are no longer present in that PDF; manual indicators are kept.
 - Manual indicators are added from the **Tambah indikator manual** field in the same panel. Format: `Aspek - Indikator Kinerja Individu`, contoh: `Waktu - Terlaksananya Tugas Lain yang Diberikan Oleh Atasan Baik Secara Lisan / Tertulis`.
 - The text is split at the first ` - ` into `aspek` and `indikator`; both parts must be non-blank. The row is stored with `is_manual = true`, `sumber_file = null`, and the next `urutan` value. Duplicates already in the list are rejected. Manual rows show a **Manual** tag in the panel.
+- Manual rows have **Edit** and **Hapus** actions. **Edit** opens an inline field pre-filled with `Aspek - Indikator Kinerja Individu`; saving validates the format and duplicate labels, then updates `aspek`, `indikator`, and `updated_at` while keeping the row's `urutan`, `is_manual = true`, and `sumber_file = null`. **Hapus** asks for confirmation and deletes only that manual row. PDF-derived rows show no edit/delete controls and are replaced only by uploading a newer PDF.
+- Editing or deleting an indicator changes the list used by the **Indikator SKP** dropdown for new activities. Existing activity rows keep their stored `indikator` text.
 - Active indicators appear in the panel and populate the **Indikator SKP** dropdown in **Tambah aktivitas**. Until there is at least one indicator (from the PDF or added manually), the activity form stays disabled and asks the user to upload the annual SKP PDF or add a manual indicator first.
 - Existing activity rows keep their stored `indikator` text. The edit form includes the row's current indicator even when it is no longer in the latest generated list.
 - The PDF is parsed only for indicator extraction and is not stored by the app. Limits: PDF only, maximum 5 MB and 30 pages, text-based PDF (scanned/image-only PDFs cannot be read). The table must have the `ASPEK` and `INDIKATOR KINERJA INDIVIDU` column headers.
@@ -361,6 +363,9 @@ This is the SKP Activity Tracker application schema, separate from the existing 
 - [ ] Uploading the annual SKP PDF generates the ASPEK + INDIKATOR KINERJA INDIVIDU list from A. UTAMA and B. TAMBAHAN.
 - [ ] The generated list is saved per user and appears in the activity form; saving an activity with one of the generated indicators succeeds.
 - [ ] Adding a manual indicator in the format `Aspek - Indikator Kinerja Individu` (for example `Waktu - Terlaksananya Tugas Lain yang Diberikan Oleh Atasan Baik Secara Lisan / Tertulis`) saves a row marked **Manual**, shows it in the indicator dropdown, and rejects invalid or duplicate entries.
+- [ ] Editing a manual indicator updates its label in the panel and the **Indikator SKP** dropdown; invalid or duplicate labels are rejected.
+- [ ] Deleting a manual indicator asks for confirmation, removes it from the panel and dropdown, and leaves other indicators and existing activities unchanged.
+- [ ] PDF-derived indicators do not show **Edit** or **Hapus** actions.
 - [ ] Uploading a newer SKP PDF replaces the PDF-derived indicators but keeps manual indicators.
 - [ ] A manually created user can sign in.
 - [ ] The **Profil pengguna** page at `/profile` saves nama, NIP, Nama OPD, and Bidang/Unit Kerja; after returning to the dashboard, the header shows `Nama OPD - Bidang/Unit Kerja` under the app title and the dashboard profile card shows the check icon (tooltip `Profil sudah dilengkapi`) with the nama and NIP, or the cross icon (tooltip `Profil belum dilengkapi`) with `Nama dan NIP belum diisi` before the profile is filled.

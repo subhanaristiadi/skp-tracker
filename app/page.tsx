@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { Check, Download, ExternalLink, LogOut, Paperclip, Pencil, Plus, RefreshCw, Trash2, Upload, X } from "lucide-react";
@@ -9,7 +10,8 @@ import { SkpIndicatorConfig } from "@/components/skp-indicator-config";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { TimeRangeSlider } from "@/components/time-range-slider";
 import { supabase } from "@/lib/supabase";
-import { defaultTimeRange, EVIDENCE_ACCEPT, explainDatabaseError, formatDate, formatIndicatorLabel, formatMonth, formatTimeRange, normalizeTime, SkpActivity, SkpIndicatorRecord, todayInMakassar, toDatabaseTime, validateEvidenceFile, validateTimeRange } from "@/lib/skp";
+import { defaultTimeRange, EVIDENCE_ACCEPT, explainDatabaseError, formatDate, formatIndicatorLabel, formatMonth, formatProfileOrganization, formatTimeRange, normalizeTime, SkpActivity, SkpIndicatorRecord, SkpUserProfile, todayInMakassar, toDatabaseTime, validateEvidenceFile, validateTimeRange } from "@/lib/skp";
+import { fetchSkpUserProfile } from "@/lib/skp-profile";
 
 const HISTORY_PAGE_SIZE = 10;
 
@@ -60,6 +62,10 @@ export default function HomePage() {
   } | null>(null);
   const [googleDriveConnected, setGoogleDriveConnected] = useState<boolean | null>(null);
   const [googleDriveBusy, setGoogleDriveBusy] = useState(false);
+  const [profile, setProfile] = useState<SkpUserProfile | null>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileError, setProfileError] = useState("");
+  const profileRequestRef = useRef(0);
 
   // The history only shows the selected reporting month; a cleared picker shows every month.
   const monthlyActivities = useMemo(
@@ -103,6 +109,10 @@ export default function HomePage() {
 
   const userId = session?.user.id;
 
+  // Only show profile data that belongs to the currently signed-in user.
+  const activeProfile = profile && profile.user_id === userId ? profile : null;
+  const profileOrganization = activeProfile ? formatProfileOrganization(activeProfile) : "";
+
   const indicatorLabels = useMemo(
     () => Array.from(new Set(indicators.map(item => formatIndicatorLabel(item.aspek, item.indikator)))),
     [indicators],
@@ -139,6 +149,38 @@ export default function HomePage() {
   useEffect(() => {
     setIndicator(current => (current && !indicatorLabels.includes(current) ? "" : current));
   }, [indicatorLabels]);
+
+  const loadProfile = useCallback(async () => {
+    const requestId = profileRequestRef.current + 1;
+    profileRequestRef.current = requestId;
+
+    if (!supabase || !userId) {
+      setProfile(null);
+      setProfileLoading(false);
+      setProfileError("");
+      return;
+    }
+
+    setProfile(null);
+    setProfileError("");
+    setProfileLoading(true);
+
+    const { profile: savedProfile, error: loadError } = await fetchSkpUserProfile(userId);
+    // Ignore responses that arrive after sign-out or a newer profile request.
+    if (profileRequestRef.current !== requestId) return;
+    setProfileLoading(false);
+
+    if (loadError) {
+      setProfileError(loadError);
+      return;
+    }
+
+    if (savedProfile) setProfile(savedProfile);
+  }, [userId]);
+
+  useEffect(() => {
+    void loadProfile();
+  }, [loadProfile]);
 
   const loadGoogleDriveStatus = useCallback(async () => {
     if (!supabase || !session) return;
@@ -594,9 +636,13 @@ export default function HomePage() {
 
   async function signOut() {
     if (supabase) await supabase.auth.signOut();
+    profileRequestRef.current += 1;
     setActivities([]);
     setIndicators([]);
     setIndicatorConfigError("");
+    setProfile(null);
+    setProfileLoading(false);
+    setProfileError("");
     cancelEdit();
   }
 
@@ -671,7 +717,7 @@ export default function HomePage() {
           <span className="brand-logo">
             <Image src="/images/logo-ntt.jpg" alt="Logo Provinsi Nusa Tenggara Timur" width={358} height={336} priority />
           </span>
-          <div><div className="eyebrow">PERSONAL WORK LOG</div><h1>SKP Activity Tracker</h1></div>
+          <div><div className="eyebrow">PERSONAL WORK LOG</div><h1>SKP Activity Tracker</h1>{profileOrganization && <p className="brand-organization">{profileOrganization}</p>}</div>
         </div>
         <div className="topbar-actions">
           <button className="secondary" type="button" onClick={googleDriveConnected ? disconnectGoogleDrive : connectGoogleDrive} disabled={googleDriveBusy || googleDriveConnected === null}>
@@ -684,8 +730,20 @@ export default function HomePage() {
 
       <section className="summary">
         <div><span className="muted">Total aktivitas{reportMonth ? ` ${formatMonth(reportMonth)}` : ""}</span><strong>{count}</strong></div>
-        <div><span className="muted">Akun aktif</span><strong className="email">{session.user.email}</strong></div>
+        <div className="account-summary">
+          <span className="muted account-label">Akun aktif</span>
+          <div className="account-identity">
+            <strong className="account-name">{profileLoading && !activeProfile ? "Memuat profil..." : activeProfile ? activeProfile.nama : "Profil belum diisi"}</strong>
+            {activeProfile && <span className="account-nip">NIP {activeProfile.nip}</span>}
+          </div>
+          <div className="account-meta">
+            <span className="account-email">{session.user.email}</span>
+            {!profileLoading && <Link className="account-edit-link" href="/profile">{activeProfile ? "Edit profil" : "Isi profil"}</Link>}
+          </div>
+        </div>
       </section>
+
+      {profileError && <p className="alert error profile-error" role="alert">{profileError}</p>}
 
       <section className="panel">
         <div className="section-heading">

@@ -30,6 +30,22 @@ export type SkpIndicatorRecord = {
   updated_at: string;
 };
 
+export type SkpUserProfile = {
+  user_id: string;
+  nama: string;
+  nip: string;
+  nama_opd: string;
+  bidang_unit_kerja: string;
+  updated_at: string;
+};
+
+/** Dashboard organization line: "Nama OPD - Bidang/Unit Kerja". */
+export function formatProfileOrganization(
+  profile: Pick<SkpUserProfile, "nama_opd" | "bidang_unit_kerja">,
+): string {
+  return [profile.nama_opd.trim(), profile.bidang_unit_kerja.trim()].filter(Boolean).join(" - ");
+}
+
 /** Indicator text stored on an activity: "ASPEK - INDIKATOR KINERJA INDIVIDU". */
 export function formatIndicatorLabel(aspek: string, indikator: string): string {
   return `${aspek.trim()} - ${indikator.trim()}`;
@@ -157,8 +173,12 @@ const INDICATOR_TABLE_HINT =
 const INDICATOR_CONSTRAINT_HINT =
   "Indikator dari SKP tahunan belum dapat disimpan pada aktivitas. Jalankan migration supabase/migrations/20261225120000_user_skp_indicators.sql di SQL Editor Supabase, lalu muat ulang halaman.";
 
+const PROFILE_TABLE_HINT =
+  "Tabel profil pengguna belum tersedia di database. Jalankan migration supabase/migrations/20261225130000_user_profiles.sql di SQL Editor Supabase, lalu muat ulang halaman.";
+
 /** Turns a PostgREST "column does not exist" error into an actionable hint. */
 export function explainDatabaseError(message: string): string {
+  if (/skp_user_profiles/i.test(message)) return PROFILE_TABLE_HINT;
   if (/waktu_(mulai|selesai)/i.test(message)) return TIME_COLUMN_HINT;
   if (/skp_indicators/i.test(message)) return INDICATOR_TABLE_HINT;
   if (/skp_activities_indikator_check/i.test(message)) return INDICATOR_CONSTRAINT_HINT;

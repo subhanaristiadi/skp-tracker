@@ -7,6 +7,7 @@ A separate web application for recording SKP work activities. This repository is
 Included:
 - Next.js App Router starter using Next.js 15, React 19, TypeScript, and Supabase JS.
 - Supabase email/password sign-in.
+- Per-user profile (nama, NIP, Nama OPD, Bidang/Unit Kerja) edited on `/profile` and shown on the dashboard.
 - Create, list, edit, and delete SKP activities.
 - Per-user SKP indicator list generated from the uploaded annual SKP PDF (columns `ASPEK` and `INDIKATOR KINERJA INDIVIDU`).
 - Activity date handling based on Asia/Makassar (WITA).
@@ -53,7 +54,7 @@ Not included yet:
    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
    ```
 
-5. The migrations have been applied to the connected SKP Supabase project. For a new environment, run the files in `supabase/migrations/` in filename order in its SQL Editor: `0001_initial_schema.sql`, then `20261121081113_google_drive_connections.sql`, then `20261124152200_activity_time_range.sql`, then `20261225120000_user_skp_indicators.sql`.
+5. Previous migrations have been applied to the connected SKP Supabase project. Apply the new profile migration `supabase/migrations/20261225130000_user_profiles.sql` in its SQL Editor before using **Profil pengguna**. For a new environment, run the files in `supabase/migrations/` in filename order in its SQL Editor: `0001_initial_schema.sql`, then `20261121081113_google_drive_connections.sql`, then `20261124152200_activity_time_range.sql`, then `20261225120000_user_skp_indicators.sql`, then `20261225130000_user_profiles.sql`.
 6. In Supabase Authentication, enable the Email provider and allow email sign-ups. Configure the email-confirmation template if confirmation is required.
 7. Run:
 
@@ -89,6 +90,17 @@ Pastikan **Site URL** di halaman yang sama diisi dengan URL produksi aplikasi. B
 - Berkas logo ada di `public/images/logo-ntt.jpg` (358 × 336 piksel) dan ditampilkan di layar masuk (di atas judul aplikasi), bilah atas setelah login, dan halaman reset password.
 - Ikon tab peramban memakai versi persegi 256 × 256 piksel dari logo yang sama di `app/icon.png`, yang otomatis disajikan Next.js sebagai favicon.
 - Kedua berkas adalah aset statis; menampilkan logo tidak memerlukan variabel lingkungan, migrasi basis data, atau konfigurasi tambahan di Vercel.
+
+## Profil pengguna
+
+Setelah masuk, buka halaman **Profil pengguna** (`/profile`) melalui tautan **Isi profil** atau **Edit profil** di kartu **Akun aktif** pada dashboard. Halaman ini berisi empat kolom: **Nama**, **NIP**, **Nama OPD**, dan **Bidang/Unit Kerja**.
+
+- Profil disimpan per user di `public.skp_user_profiles` (satu baris per `user_id`, RLS owner-only). Semua kolom wajib diisi; nilai disimpan setelah spasi awal/akhir dipangkas.
+- Setelah disimpan dan kembali ke dashboard, **Nama OPD** dan **Bidang/Unit Kerja** tampil di bawah judul **PERSONAL WORK LOG / SKP Activity Tracker** dengan format `Nama OPD - Bidang/Unit Kerja`.
+- **Nama** dan **NIP** tampil di samping label **Akun aktif** pada ringkasan dashboard, bersama email login.
+- Sebelum profil diisi, header tidak menampilkan baris OPD dan kartu **Akun aktif** menampilkan `Profil belum diisi` dengan tautan **Isi profil**.
+- Halaman `/profile` mengarahkan pengunjung yang belum login kembali ke halaman login. Menyimpan ulang profil memperbarui baris yang sama; data profil hanya dapat dibaca dan diubah oleh pemiliknya melalui RLS.
+- Migration required: apply `supabase/migrations/20261225130000_user_profiles.sql`. Until it is applied, the dashboard shows the migration hint below the summary and the **Profil pengguna** page shows the same hint; the rest of the dashboard still works.
 
 ## Security notes
 
@@ -296,6 +308,21 @@ Per-user indicator list generated from the uploaded annual SKP PDF.
 
 The unique constraint `(user_id, aspek, indikator)` lets a new upload upsert rows; rows missing from the latest PDF are deleted. RLS is enabled with SELECT/INSERT/UPDATE/DELETE policies restricted to `authenticated` and `auth.uid() = user_id`; Data API privileges are granted to `authenticated` only.
 
+### `public.skp_user_profiles`
+
+Per-user profile edited on `/profile` and shown on the dashboard: nama, NIP, nama OPD, and bidang/unit kerja.
+
+| Column | Type | Meaning |
+|---|---|---|
+| user_id | uuid | Primary key; Supabase Auth owner (references `auth.users(id)`) |
+| nama | text | User's full name, shown next to **Akun aktif** |
+| nip | text | User's NIP (stored as text to preserve leading zeros), shown next to **Akun aktif** |
+| nama_opd | text | Nama OPD, shown under the app title |
+| bidang_unit_kerja | text | Bidang/Unit Kerja, shown under the app title after `Nama OPD - ` |
+| created_at / updated_at | timestamptz | Timestamps |
+
+All four text columns must be non-blank. RLS is enabled with SELECT/INSERT/UPDATE policies restricted to `authenticated` and `auth.uid() = user_id`; Data API privileges are granted to `authenticated` only (no delete grant; rows are removed when the auth user is deleted).
+
 ### `public.google_drive_connections`
 
 | Column | Type | Meaning |
@@ -317,9 +344,13 @@ This is the SKP Activity Tracker application schema, separate from the existing 
 - [x] SELECT, INSERT, UPDATE, DELETE policies are restricted to `authenticated` and `auth.uid() = user_id`.
 - [ ] `npm install` completes.
 - [ ] Migration `20261225120000_user_skp_indicators.sql` is applied to the connected Supabase project.
+- [ ] Migration `20261225130000_user_profiles.sql` is applied to the connected Supabase project.
 - [ ] Uploading the annual SKP PDF generates the ASPEK + INDIKATOR KINERJA INDIVIDU list from A. UTAMA and B. TAMBAHAN.
 - [ ] The generated list is saved per user and appears in the activity form; saving an activity with one of the generated indicators succeeds.
 - [ ] A manually created user can sign in.
+- [ ] The **Profil pengguna** page at `/profile` saves nama, NIP, Nama OPD, and Bidang/Unit Kerja; after returning to the dashboard, the header shows `Nama OPD - Bidang/Unit Kerja` under the app title and the **Akun aktif** card shows the nama and NIP next to its label.
+- [ ] Visiting `/profile` while signed out redirects back to the login page.
+- [ ] A second user cannot read or update the first user's profile row (RLS test).
 - [ ] A failed sign-in shows the password-recovery guidance, and a registered email receives a reset link that can set a new password.
 - [ ] User can save an activity with an indicator from their generated list.
 - [ ] Activity appears in history after save and page refresh.

@@ -733,8 +733,24 @@ export default function HomePage() {
         <div className="account-summary">
           <span className="muted account-label">Akun aktif</span>
           <div className="account-identity">
-            <strong className="account-name">{profileLoading && !activeProfile ? "Memuat profil..." : activeProfile ? activeProfile.nama : "Profil belum diisi"}</strong>
-            {activeProfile && <span className="account-nip">NIP {activeProfile.nip}</span>}
+            {profileLoading && !activeProfile ? (
+              <strong className="account-name">Memuat profil...</strong>
+            ) : activeProfile ? (
+              <>
+                <span className="profile-status-icon is-filled" role="img" aria-label="Profil sudah diisi" title="Profil sudah diisi">
+                  <Check size={13} strokeWidth={3} aria-hidden="true" />
+                </span>
+                <strong className="account-name">{activeProfile.nama}</strong>
+                <span className="account-nip">NIP {activeProfile.nip}</span>
+              </>
+            ) : (
+              <>
+                <span className="profile-status-icon is-empty" role="img" aria-label="Profil belum diisi" title="Profil belum diisi">
+                  <X size={13} strokeWidth={3} aria-hidden="true" />
+                </span>
+                <strong className="account-name">Profil belum diisi</strong>
+              </>
+            )}
           </div>
           <div className="account-meta">
             <span className="account-email">{session.user.email}</span>

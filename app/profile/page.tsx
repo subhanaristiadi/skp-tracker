@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { RefreshCw, Save } from "lucide-react";
+import { Check, RefreshCw, Save, X } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { supabase } from "@/lib/supabase";
 import { formatProfileOrganization, type SkpUserProfile } from "@/lib/skp";
@@ -157,11 +157,17 @@ export default function ProfilePage() {
       </header>
 
       <section className="panel">
-        <div className="section-heading">
+        <div className="section-heading profile-heading">
           <div>
             <h2>Profil pengguna</h2>
-            <p className="muted">Isi nama, NIP, nama OPD, dan bidang/unit kerja Anda. Nama OPD dan bidang/unit kerja tampil di bawah judul aplikasi di dashboard, sedangkan nama dan NIP tampil di samping Akun aktif.</p>
+            <p className="muted">Isi nama, NIP, nama OPD, dan bidang/unit kerja Anda. Data profil yang sudah disimpan akan tampil di dashboard.</p>
           </div>
+          {!profileLoading && (
+            <span className={`profile-status-badge ${profile ? "is-filled" : "is-empty"}`}>
+              {profile ? <Check size={14} strokeWidth={3} aria-hidden="true" /> : <X size={14} strokeWidth={3} aria-hidden="true" />}
+              {profile ? "Profil sudah diisi" : "Profil belum diisi"}
+            </span>
+          )}
         </div>
         {profileLoading ? (
           <p className="field-hint">Memuat profil...</p>

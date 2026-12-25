@@ -98,6 +98,7 @@ Setelah masuk, buka halaman **Profil pengguna** (`/profile`) melalui tautan **Is
 - Profil disimpan per user di `public.skp_user_profiles` (satu baris per `user_id`, RLS owner-only). Semua kolom wajib diisi; nilai disimpan setelah spasi awal/akhir dipangkas.
 - Setelah disimpan dan kembali ke dashboard, **Nama OPD** dan **Bidang/Unit Kerja** tampil di bawah judul **PERSONAL WORK LOG / SKP Activity Tracker** dengan format `Nama OPD - Bidang/Unit Kerja`.
 - **Nama** dan **NIP** tampil di samping label **Akun aktif** pada ringkasan dashboard, bersama email login.
+- Kartu **Akun aktif** dan judul halaman **Profil pengguna** menampilkan ikon ceklis bila profil sudah terisi, atau ikon silang bila profil belum diisi.
 - Sebelum profil diisi, header tidak menampilkan baris OPD dan kartu **Akun aktif** menampilkan `Profil belum diisi` dengan tautan **Isi profil**.
 - Halaman `/profile` mengarahkan pengunjung yang belum login kembali ke halaman login. Menyimpan ulang profil memperbarui baris yang sama; data profil hanya dapat dibaca dan diubah oleh pemiliknya melalui RLS.
 - Migration required: apply `supabase/migrations/20261225130000_user_profiles.sql`. Until it is applied, the dashboard shows the migration hint below the summary and the **Profil pengguna** page shows the same hint; the rest of the dashboard still works.

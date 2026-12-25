@@ -93,13 +93,13 @@ Pastikan **Site URL** di halaman yang sama diisi dengan URL produksi aplikasi. B
 
 ## Profil pengguna
 
-Setelah masuk, buka halaman **Profil pengguna** (`/profile`) melalui tautan **Isi profil** atau **Edit profil** di kartu **Akun aktif** pada dashboard. Halaman ini berisi empat kolom: **Nama**, **NIP**, **Nama OPD**, dan **Bidang/Unit Kerja**.
+Setelah masuk, buka halaman **Profil pengguna** (`/profile`) melalui tautan **Isi profil** atau **Edit profil** di kartu profil pada dashboard. Halaman ini berisi empat kolom: **Nama**, **NIP**, **Nama OPD**, dan **Bidang/Unit Kerja**.
 
 - Profil disimpan per user di `public.skp_user_profiles` (satu baris per `user_id`, RLS owner-only). Semua kolom wajib diisi; nilai disimpan setelah spasi awal/akhir dipangkas.
 - Setelah disimpan dan kembali ke dashboard, **Nama OPD** dan **Bidang/Unit Kerja** tampil di bawah judul **PERSONAL WORK LOG / SKP Activity Tracker** dengan format `Nama OPD - Bidang/Unit Kerja`.
-- **Nama** dan **NIP** tampil di samping label **Akun aktif** pada ringkasan dashboard, bersama email login.
-- Kartu **Akun aktif** dan judul halaman **Profil pengguna** menampilkan ikon ceklis bila profil sudah terisi, atau ikon silang bila profil belum diisi.
-- Sebelum profil diisi, header tidak menampilkan baris OPD dan kartu **Akun aktif** menampilkan `Profil belum diisi` dengan tautan **Isi profil**.
+- Kartu profil pada ringkasan dashboard menampilkan label `Profil sudah dilengkapi` bila profil sudah terisi, atau `Profil belum dilengkapi` bila belum. **Nama** dan **NIP** tampil di samping ikon ceklis setelah label tersebut, bersama email login.
+- Kartu profil di dashboard menampilkan ikon ceklis bila profil sudah terisi, atau ikon silang bila profil belum diisi; judul halaman **Profil pengguna** menampilkan badge `Profil sudah diisi` atau `Profil belum diisi`.
+- Sebelum profil diisi, header tidak menampilkan baris OPD dan kartu profil menampilkan `Profil belum dilengkapi` dengan penanda `Nama dan NIP belum diisi` serta tautan **Isi profil**.
 - Halaman `/profile` mengarahkan pengunjung yang belum login kembali ke halaman login. Menyimpan ulang profil memperbarui baris yang sama; data profil hanya dapat dibaca dan diubah oleh pemiliknya melalui RLS.
 - Migration required: apply `supabase/migrations/20261225130000_user_profiles.sql`. Until it is applied, the dashboard shows the migration hint below the summary and the **Profil pengguna** page shows the same hint; the rest of the dashboard still works.
 
@@ -320,8 +320,8 @@ Per-user profile edited on `/profile` and shown on the dashboard: nama, NIP, nam
 | Column | Type | Meaning |
 |---|---|---|
 | user_id | uuid | Primary key; Supabase Auth owner (references `auth.users(id)`) |
-| nama | text | User's full name, shown next to **Akun aktif** |
-| nip | text | User's NIP (stored as text to preserve leading zeros), shown next to **Akun aktif** |
+| nama | text | User's full name, shown in the dashboard profile card |
+| nip | text | User's NIP (stored as text to preserve leading zeros), shown in the dashboard profile card |
 | nama_opd | text | Nama OPD, shown under the app title |
 | bidang_unit_kerja | text | Bidang/Unit Kerja, shown under the app title after `Nama OPD - ` |
 | created_at / updated_at | timestamptz | Timestamps |
@@ -356,7 +356,7 @@ This is the SKP Activity Tracker application schema, separate from the existing 
 - [ ] Adding a manual indicator in the format `Aspek - Indikator Kinerja Individu` (for example `Waktu - Terlaksananya Tugas Lain yang Diberikan Oleh Atasan Baik Secara Lisan / Tertulis`) saves a row marked **Manual**, shows it in the indicator dropdown, and rejects invalid or duplicate entries.
 - [ ] Uploading a newer SKP PDF replaces the PDF-derived indicators but keeps manual indicators.
 - [ ] A manually created user can sign in.
-- [ ] The **Profil pengguna** page at `/profile` saves nama, NIP, Nama OPD, and Bidang/Unit Kerja; after returning to the dashboard, the header shows `Nama OPD - Bidang/Unit Kerja` under the app title and the **Akun aktif** card shows the nama and NIP next to its label.
+- [ ] The **Profil pengguna** page at `/profile` saves nama, NIP, Nama OPD, and Bidang/Unit Kerja; after returning to the dashboard, the header shows `Nama OPD - Bidang/Unit Kerja` under the app title and the dashboard profile card shows the `Profil sudah dilengkapi` label with the nama and NIP (or `Profil belum dilengkapi` with `Nama dan NIP belum diisi` before the profile is filled).
 - [ ] Visiting `/profile` while signed out redirects back to the login page.
 - [ ] A second user cannot read or update the first user's profile row (RLS test).
 - [ ] A failed sign-in shows the password-recovery guidance, and a registered email receives a reset link that can set a new password.

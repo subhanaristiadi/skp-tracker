@@ -731,13 +731,13 @@ export default function HomePage() {
       <section className="summary">
         <div><span className="muted">Total aktivitas{reportMonth ? ` ${formatMonth(reportMonth)}` : ""}</span><strong>{count}</strong></div>
         <div className="account-summary">
-          <span className="muted account-label">Akun aktif</span>
+          <span className="muted account-label">
+            {profileLoading ? "Memuat profil..." : activeProfile ? "Profil sudah dilengkapi" : "Profil belum dilengkapi"}
+          </span>
           <div className="account-identity">
-            {profileLoading && !activeProfile ? (
-              <strong className="account-name">Memuat profil...</strong>
-            ) : activeProfile ? (
+            {!profileLoading && (activeProfile ? (
               <>
-                <span className="profile-status-icon is-filled" role="img" aria-label="Profil sudah diisi" title="Profil sudah diisi">
+                <span className="profile-status-icon is-filled" role="img" aria-label="Profil sudah dilengkapi" title="Profil sudah dilengkapi">
                   <Check size={13} strokeWidth={3} aria-hidden="true" />
                 </span>
                 <strong className="account-name">{activeProfile.nama}</strong>
@@ -745,12 +745,12 @@ export default function HomePage() {
               </>
             ) : (
               <>
-                <span className="profile-status-icon is-empty" role="img" aria-label="Profil belum diisi" title="Profil belum diisi">
+                <span className="profile-status-icon is-empty" role="img" aria-label="Profil belum dilengkapi" title="Profil belum dilengkapi">
                   <X size={13} strokeWidth={3} aria-hidden="true" />
                 </span>
-                <strong className="account-name">Profil belum diisi</strong>
+                <strong className="account-name">Nama dan NIP belum diisi</strong>
               </>
-            )}
+            ))}
           </div>
           <div className="account-meta">
             <span className="account-email">{session.user.email}</span>

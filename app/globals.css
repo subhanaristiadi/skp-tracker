@@ -213,3 +213,33 @@
 .skp-manual-form{padding-top:14px;border-top:1px solid var(--line-soft)}
 .skp-pdf-actions{display:flex;gap:9px;align-items:center;align-self:flex-end}
 @media(max-width:650px){.skp-pdf-actions{width:100%}.skp-pdf-actions button{width:100%}}
+
+/* Halaman publik: kebijakan privasi dan syarat layanan */
+.legal-shell{max-width:880px}
+.legal-doc{line-height:1.65}
+.legal-doc h2{font-size:17px;margin:26px 0 8px}
+.legal-doc h2:first-of-type{margin-top:0}
+.legal-doc p,.legal-doc li{font-size:14px}
+.legal-doc p{margin:0 0 12px}
+.legal-doc ul{padding-left:22px;margin:0 0 14px}
+.legal-doc li{margin-bottom:6px}
+.legal-doc code{font-size:12px;padding:1px 5px;border-radius:5px;background:var(--surface-soft);border:1px solid var(--line);overflow-wrap:anywhere}
+.legal-doc a{color:var(--primary);font-weight:600}
+.legal-doc a:hover{text-decoration:underline}
+.legal-meta{font-size:12px;color:var(--muted);margin-bottom:20px}
+.legal-nav{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font-size:13px}
+.legal-nav a{color:var(--primary);font-weight:600;text-decoration:none}
+.legal-nav a:hover{text-decoration:underline}
+.login-info{width:100%;max-width:480px;background:var(--login-card-bg);border:1px solid var(--login-card-border);border-radius:18px;padding:22px 26px;box-shadow:0 16px 42px #052b3d5c;font-size:13px;line-height:1.55}
+.login-info h2{font-size:16px;margin-bottom:8px}
+.login-info p{margin:0 0 10px;color:var(--muted)}
+.login-info ul{margin:0 0 12px;padding-left:20px}
+.login-info li{margin-bottom:4px}
+.login-info-links{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0!important;font-weight:600}
+.login-info-links a{color:var(--primary);text-decoration:none}
+.login-info-links a:hover{text-decoration:underline}
+.login-info-links .dot{color:var(--muted)}
+.footer-links{display:inline-flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+footer a{color:var(--muted);font-weight:600;text-decoration:underline}
+footer a:hover{color:var(--text)}
+@media(max-width:650px){.login-info{padding:20px 22px}.legal-doc{padding:18px}}

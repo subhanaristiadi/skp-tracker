@@ -705,6 +705,21 @@ export default function HomePage() {
             {message && <p className="alert success" role="status">{message}</p>}
             {signingUp && <p className="hint">Setelah mendaftar, verifikasi email Anda bila diminta oleh Supabase.</p>}
           </section>
+          <section className="login-info" aria-labelledby="tentang-aplikasi">
+            <h2 id="tentang-aplikasi">Tentang SKP Activity Tracker</h2>
+            <p>Aplikasi web untuk mencatat, meninjau, dan melaporkan aktivitas kerja harian guna mendukung penyusunan SKP.</p>
+            <ul>
+              <li>Catat aktivitas harian dengan tanggal, waktu mulai-selesai, dan indikator SKP.</li>
+              <li>Buat daftar indikator dari PDF SKP tahunan atau tambahkan manual.</li>
+              <li>Unggah bukti dukung opsional ke Google Drive pribadi Anda.</li>
+              <li>Ekspor riwayat aktivitas bulanan ke XLSX.</li>
+            </ul>
+            <p className="login-info-links">
+              <Link href="/privacy">Kebijakan Privasi</Link>
+              <span className="dot" aria-hidden="true">·</span>
+              <Link href="/terms">Syarat &amp; Ketentuan</Link>
+            </p>
+          </section>
         </div>
       </main>
     );
@@ -952,7 +967,13 @@ export default function HomePage() {
             )}
           </>)}
       </section>
-      <footer>SKP Activity Tracker · Zona waktu acuan: Asia/Makassar (WITA)</footer>
+      <footer>
+        SKP Activity Tracker · Zona waktu acuan: Asia/Makassar (WITA) ·{" "}
+        <span className="footer-links">
+          <Link href="/privacy">Kebijakan Privasi</Link>
+          <Link href="/terms">Syarat &amp; Ketentuan</Link>
+        </span>
+      </footer>
     </main>
   );
 }

@@ -248,13 +248,19 @@ The server endpoint is `POST /api/activities/photo` (the existing route is retai
     Mark `GOOGLE_CLIENT_SECRET`, `GOOGLE_TOKEN_ENCRYPTION_KEY`, and `SUPABASE_SECRET_KEY` as Sensitive/Encrypted. `GOOGLE_CLIENT_ID` and `GOOGLE_OAUTH_REDIRECT_URI` are configuration values, but remain server-only and must not use a `NEXT_PUBLIC_` prefix.
 10. Add the production callback URL from `GOOGLE_OAUTH_REDIRECT_URI` to the OAuth client's Authorized redirect URIs in Google Cloud, then redeploy. Each user authorizes and refreshes their own Drive access through the application; do not configure a shared `GOOGLE_REFRESH_TOKEN`.
 
-### Current OAuth audience: limited testing
+### OAuth audience: production
 
-The application is intentionally configured as an **External** OAuth app with Publishing status **Testing**. Before a user can select **Sambungkan Google Drive**, add their Google email address in **Google Cloud Console → Google Auth Platform → Audience → Test users**. Google limits a Testing project to 100 listed test users.
+The OAuth app is configured as an **External** app with Publishing status **In production**, so any Google account can select **Sambungkan Google Drive** without being listed as a test user. Testing mode previously limited access to 100 test users and could expire refresh tokens after about seven days.
 
-Testing refresh tokens can expire after approximately seven days. When that happens, the affected user must use **Putuskan Google Drive** and **Sambungkan Google Drive** again. Do not add a shared refresh token to Vercel.
+Before clicking **Google Auth Platform → Audience → Publish app**, complete the Branding page for the OAuth project (`skp-tracker-app`, project number `887693026428`; OAuth client ID prefix `887693026428`). Google requires these public links on the authorized domain:
 
-To make Drive connection available to every Google account later, change the Publishing status to **In production** and complete any verification Google requires for the selected Drive scope. See [Google's OAuth app state overview](https://developers.google.com/identity/protocols/oauth2/production-readiness/overview).
+- Application home page: `https://skp-tracker-app.vercel.app`
+- Application privacy policy link: `https://skp-tracker-app.vercel.app/privacy`
+- Application terms of service link: `https://skp-tracker-app.vercel.app/terms`
+
+The public pages `/privacy` and `/terms` are part of this repository, and the homepage links to both. The authorized domain `skp-tracker-app.vercel.app` and production callback URI `https://skp-tracker-app.vercel.app/api/google-drive/callback` are registered on the OAuth 2.0 Web client.
+
+The Drive scope (`https://www.googleapis.com/auth/drive.file`) is classified by Google as non-sensitive. Brand verification is only needed if the app name and logo should be displayed on the consent screen; otherwise Google shows the authorized domain. Do not add a shared refresh token to Vercel. Local `.env.local` must use the same OAuth client (prefix `887693026428`) as production; if local Google Drive connection is tested, register `http://localhost:3000/api/google-drive/callback` as an authorized redirect URI too.
 
 ### Evidence behavior
 

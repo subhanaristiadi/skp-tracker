@@ -1,12 +1,14 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { RefreshCw, Upload } from "lucide-react";
+import { Plus, RefreshCw, Upload } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import {
   explainDatabaseError,
   formatIndicatorLabel,
+  MANUAL_INDICATOR_HINT,
   MAX_SKP_PDF_SIZE,
+  parseManualIndicator,
   type SkpIndicatorRecord,
 } from "@/lib/skp";
 import type { SkpPdfIndicator } from "@/lib/skp-pdf";
@@ -37,6 +39,7 @@ function validatePdfFile(file: File): string | null {
 export function SkpIndicatorConfig({ userId, indicators, loading, sourceError, onSaved }: SkpIndicatorConfigProps) {
   const [file, setFile] = useState<File | null>(null);
   const [inputKey, setInputKey] = useState(0);
+  const [manualLabel, setManualLabel] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -54,6 +57,7 @@ export function SkpIndicatorConfig({ userId, indicators, loading, sourceError, o
       indikator: item.indikator.trim(),
       urutan: index + 1,
       sumber_file: fileName,
+      is_manual: false,
       updated_at: new Date().toISOString(),
     }));
 
@@ -67,15 +71,72 @@ export function SkpIndicatorConfig({ userId, indicators, loading, sourceError, o
       throw new Error("Daftar indikator gagal disimpan. Coba lagi.");
     }
 
-    // Remove indicators that are no longer present in the latest uploaded PDF.
+    // Remove PDF-derived indicators that are no longer present in the latest uploaded PDF.
+    // Manual indicators are not tied to a PDF file, so they are kept.
     const savedIds = savedRows.map(row => row.id as string);
     const { error: cleanupError } = await supabase
       .from("skp_indicators")
       .delete()
       .eq("user_id", userId)
+      .eq("is_manual", false)
       .not("id", "in", `(${savedIds.join(",")})`);
 
     if (cleanupError) throw new Error(explainDatabaseError(cleanupError.message));
+  }
+
+  async function handleManualAdd(event: FormEvent) {
+    event.preventDefault();
+    setError("");
+    setMessage("");
+
+    if (!supabase) {
+      setError("Konfigurasi Supabase belum tersedia.");
+      return;
+    }
+    if (busy) return;
+
+    const parsed = parseManualIndicator(manualLabel);
+    if ("error" in parsed) {
+      setError(parsed.error);
+      return;
+    }
+
+    const label = formatIndicatorLabel(parsed.aspek, parsed.indikator);
+    if (indicators.some(item => formatIndicatorLabel(item.aspek, item.indikator) === label)) {
+      setError("Indikator tersebut sudah ada pada daftar.");
+      return;
+    }
+
+    const nextOrder = indicators.reduce((max, item) => Math.max(max, item.urutan), 0) + 1;
+    setBusy(true);
+    try {
+      const { error: insertError } = await supabase
+        .from("skp_indicators")
+        .insert({
+          user_id: userId,
+          aspek: parsed.aspek,
+          indikator: parsed.indikator,
+          urutan: nextOrder,
+          sumber_file: null,
+          is_manual: true,
+          updated_at: new Date().toISOString(),
+        });
+
+      if (insertError) {
+        if (/duplicate key|unique constraint/i.test(insertError.message)) {
+          throw new Error("Indikator tersebut sudah ada pada daftar.");
+        }
+        throw new Error(explainDatabaseError(insertError.message));
+      }
+
+      setManualLabel("");
+      setMessage(`Indikator manual "${label}" berhasil ditambahkan.`);
+      await onSaved();
+    } catch (insertError) {
+      setError(insertError instanceof Error ? insertError.message : "Indikator manual gagal ditambahkan.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function handleUpload(event: FormEvent) {
@@ -143,7 +204,7 @@ export function SkpIndicatorConfig({ userId, indicators, loading, sourceError, o
 
       {!loading && indicators.length === 0 && !sourceError && (
         <div className="empty">
-          Belum ada indikator SKP. Unggah PDF SKP tahunan Anda agar daftar indikator di formulir aktivitas terisi otomatis.
+          Belum ada indikator SKP. Unggah PDF SKP tahunan Anda atau tambahkan indikator manual di bawah agar daftar indikator di formulir aktivitas terisi.
         </div>
       )}
 
@@ -155,7 +216,10 @@ export function SkpIndicatorConfig({ userId, indicators, loading, sourceError, o
           </p>
           <ol className="indicator-list">
             {indicators.map(item => (
-              <li key={item.id}>{formatIndicatorLabel(item.aspek, item.indikator)}</li>
+              <li key={item.id}>
+                {formatIndicatorLabel(item.aspek, item.indikator)}
+                {item.is_manual && <span className="indicator-manual-tag">Manual</span>}
+              </li>
             ))}
           </ol>
         </div>
@@ -187,8 +251,33 @@ export function SkpIndicatorConfig({ userId, indicators, loading, sourceError, o
         </div>
       </form>
       <p className="field-hint">
-        Mengunggah PDF baru akan mengganti seluruh daftar indikator akun ini dengan hasil dari PDF terbaru. Aktivitas yang sudah tersimpan tidak berubah.
+        Mengunggah PDF baru akan mengganti daftar indikator hasil PDF; indikator manual tetap dipertahankan. Aktivitas yang sudah tersimpan tidak berubah.
       </p>
+
+      <form className="skp-manual-form" onSubmit={handleManualAdd}>
+        <label>
+          Tambah indikator manual
+          <input
+            type="text"
+            autoComplete="off"
+            placeholder="Aspek - Indikator Kinerja Individu"
+            value={manualLabel}
+            disabled={busy}
+            onChange={event => {
+              setManualLabel(event.target.value);
+              setError("");
+              setMessage("");
+            }}
+          />
+          <span className="field-hint">{MANUAL_INDICATOR_HINT}</span>
+        </label>
+        <div className="skp-pdf-actions">
+          <button className="secondary" type="submit" disabled={busy || !manualLabel.trim() || Boolean(sourceError)}>
+            {busy ? <RefreshCw size={15} className="spin" aria-hidden="true" /> : <Plus size={15} aria-hidden="true" />}
+            {busy ? "Menyimpan..." : "Tambah indikator"}
+          </button>
+        </div>
+      </form>
 
       {message && <p className="alert success" role="status">{message}</p>}
       {error && <p className="alert error" role="alert">{error}</p>}

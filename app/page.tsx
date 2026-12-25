@@ -128,7 +128,7 @@ export default function HomePage() {
     setIndicatorsLoading(true);
     const { data, error: queryError } = await supabase
       .from("skp_indicators")
-      .select("id,aspek,indikator,urutan,sumber_file,updated_at")
+      .select("id,aspek,indikator,urutan,sumber_file,is_manual,updated_at")
       .order("urutan", { ascending: true })
       .order("created_at", { ascending: true });
     setIndicatorsLoading(false);
@@ -765,7 +765,7 @@ export default function HomePage() {
         <div className="section-heading">
           <div>
             <h2>Indikator SKP tahunan</h2>
-            <p className="muted">Generate daftar indikator dari PDF SKP tahunan Anda. Aplikasi mengambil kolom ASPEK dan INDIKATOR KINERJA INDIVIDU pada tabel HASIL KERJA bagian A. UTAMA dan B. TAMBAHAN.</p>
+            <p className="muted">Generate daftar indikator dari PDF SKP tahunan Anda atau tambahkan indikator manual. Aplikasi mengambil kolom ASPEK dan INDIKATOR KINERJA INDIVIDU pada tabel HASIL KERJA bagian A. UTAMA dan B. TAMBAHAN.</p>
           </div>
         </div>
         <SkpIndicatorConfig
@@ -778,7 +778,7 @@ export default function HomePage() {
       </section>
 
       <section className="panel">
-        <div className="section-heading"><div><h2>Tambah aktivitas</h2><p className="muted">Pilih indikator hasil generate dari PDF SKP tahunan Anda.</p></div></div>
+        <div className="section-heading"><div><h2>Tambah aktivitas</h2><p className="muted">Pilih indikator dari daftar PDF SKP tahunan atau indikator manual Anda.</p></div></div>
         <form onSubmit={saveActivity} className="form-grid">
           <label className="full">Aktivitas<textarea value={activity} onChange={e=>setActivity(e.target.value)} placeholder="Contoh: Menyusun lesson plan untuk unit kompetensi..." rows={3} required /></label>
           <label>Tanggal<input type="date" value={date || todayInMakassar()} onChange={e=>setDate(e.target.value)} required /></label>
@@ -788,10 +788,10 @@ export default function HomePage() {
           </div>
           <label className="full">Indikator SKP
             <select value={indicator} onChange={e=>setIndicator(e.target.value)} required disabled={indicatorLabels.length === 0}>
-              <option value="">{indicatorLabels.length === 0 ? "Unggah PDF SKP tahunan terlebih dahulu" : "Pilih satu indikator"}</option>
+              <option value="">{indicatorLabels.length === 0 ? "Unggah PDF SKP tahunan atau tambahkan indikator manual" : "Pilih satu indikator"}</option>
               {indicatorLabels.map((item, index)=><option key={item} value={item}>{index+1}. {item}</option>)}
             </select>
-            <span className="field-hint">Daftar ini berasal dari PDF SKP tahunan yang diunggah pada panel Indikator SKP tahunan.</span>
+            <span className="field-hint">Daftar ini berasal dari PDF SKP tahunan yang diunggah atau indikator manual pada panel Indikator SKP tahunan.</span>
           </label>
           <label className="full">Bukti pendukung (opsional)
             <input

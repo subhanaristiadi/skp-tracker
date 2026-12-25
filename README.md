@@ -9,7 +9,7 @@ Included:
 - Supabase email/password sign-in.
 - Per-user profile (nama, NIP, Nama OPD, Bidang/Unit Kerja) edited on `/profile` and shown on the dashboard.
 - Create, list, edit, and delete SKP activities.
-- Per-user SKP indicator list generated from the uploaded annual SKP PDF (columns `ASPEK` and `INDIKATOR KINERJA INDIVIDU`).
+- Per-user SKP indicator list generated from the uploaded annual SKP PDF (columns `ASPEK` and `INDIKATOR KINERJA INDIVIDU`), plus an option to add indicators manually.
 - Activity date handling based on Asia/Makassar (WITA).
 - Optional activity start and end time (`Waktu Mulai-Selesai`).
 - Activity history paginated at 10 activities per page.
@@ -27,7 +27,7 @@ Not included yet:
 - App: SKP Activity Tracker.
 - Database: dedicated Supabase project `skp-tracker` (`tnksnsslohnvrscdbktx`); do not reuse Finance Tracker tables or credentials.
 - Source: web only in this stage.
-- Indicator: user-selected from the per-user indicator list generated from the uploaded annual SKP PDF; no AI classification.
+- Indicator: user-selected from the per-user indicator list generated from the uploaded annual SKP PDF or added manually; no AI classification.
 - Evidence: the app saves the activity first, then uploads an optional image or document to a private Google Drive folder.
 - Existing WhatsApp n8n workflow remains unchanged.
 
@@ -54,7 +54,7 @@ Not included yet:
    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
    ```
 
-5. Previous migrations have been applied to the connected SKP Supabase project. Apply the new profile migration `supabase/migrations/20261225130000_user_profiles.sql` in its SQL Editor before using **Profil pengguna**. For a new environment, run the files in `supabase/migrations/` in filename order in its SQL Editor: `0001_initial_schema.sql`, then `20261121081113_google_drive_connections.sql`, then `20261124152200_activity_time_range.sql`, then `20261225120000_user_skp_indicators.sql`, then `20261225130000_user_profiles.sql`.
+5. Previous migrations have been applied to the connected SKP Supabase project. Apply the pending migrations in its SQL Editor before using the matching feature: `supabase/migrations/20261225130000_user_profiles.sql` for **Profil pengguna** and `supabase/migrations/20261225140000_manual_skp_indicators.sql` for manual SKP indicators. For a new environment, run the files in `supabase/migrations/` in filename order in its SQL Editor: `0001_initial_schema.sql`, then `20261121081113_google_drive_connections.sql`, then `20261124152200_activity_time_range.sql`, then `20261225120000_user_skp_indicators.sql`, then `20261225130000_user_profiles.sql`, then `20261225140000_manual_skp_indicators.sql`.
 6. In Supabase Authentication, enable the Email provider and allow email sign-ups. Configure the email-confirmation template if confirmation is required.
 7. Run:
 
@@ -185,17 +185,20 @@ Each activity can record an optional start and end time next to its date.
 - The range is shown in the activity history and in the **Waktu** column of the monthly XLSX export.
 - Migration required: apply `supabase/migrations/20261124152200_activity_time_range.sql` (adds `waktu_mulai` and `waktu_selesai`). Existing rows keep `null`. Until it is applied, saving or listing an activity shows a hint pointing to this migration instead of a raw PostgREST error.
 
-## Indikator SKP dari PDF SKP tahunan
+## Indikator SKP (PDF tahunan dan manual)
 
-The **Indikator SKP tahunan** panel at the top of the app generates the indicator list from the user's annual SKP PDF (the printout from Sikinerja, for example `SKP tahunan.pdf`).
+The **Indikator SKP tahunan** panel at the top of the app fills the indicator list from the user's annual SKP PDF (the printout from Sikinerja, for example `SKP tahunan.pdf`) and from indicators the user adds manually.
 
 - The user chooses a PDF and selects **Generate indikator** (or **Perbarui dari PDF** when a list already exists). The browser sends the file to `POST /api/skp-indicators/parse` with the signed-in user's access token.
 - The server reads the PDF text and takes the `ASPEK` and `INDIKATOR KINERJA INDIVIDU` columns from the `HASIL KERJA` table, covering both **A. UTAMA** and **B. TAMBAHAN** rows. Each indicator label is stored as `<ASPEK> - <INDIKATOR KINERJA INDIVIDU>`, for example `Kuantitas - Jumlah Media Pembelajaran Berdasarkan Kompetensi`.
-- The generated list is saved per user in `public.skp_indicators` (RLS-protected, owner-only). Uploading a newer PDF upserts the extracted indicators and removes indicators that are no longer present in that PDF.
-- Active indicators appear in the panel and populate the **Indikator SKP** dropdown in **Tambah aktivitas**. Until a PDF has been uploaded, the activity form stays disabled and asks the user to upload the annual SKP PDF first.
+- The generated list is saved per user in `public.skp_indicators` (RLS-protected, owner-only). Uploading a newer PDF upserts the extracted indicators and removes PDF-derived indicators that are no longer present in that PDF; manual indicators are kept.
+- Manual indicators are added from the **Tambah indikator manual** field in the same panel. Format: `Aspek - Indikator Kinerja Individu`, contoh: `Waktu - Terlaksananya Tugas Lain yang Diberikan Oleh Atasan Baik Secara Lisan / Tertulis`.
+- The text is split at the first ` - ` into `aspek` and `indikator`; both parts must be non-blank. The row is stored with `is_manual = true`, `sumber_file = null`, and the next `urutan` value. Duplicates already in the list are rejected. Manual rows show a **Manual** tag in the panel.
+- Active indicators appear in the panel and populate the **Indikator SKP** dropdown in **Tambah aktivitas**. Until there is at least one indicator (from the PDF or added manually), the activity form stays disabled and asks the user to upload the annual SKP PDF or add a manual indicator first.
 - Existing activity rows keep their stored `indikator` text. The edit form includes the row's current indicator even when it is no longer in the latest generated list.
 - The PDF is parsed only for indicator extraction and is not stored by the app. Limits: PDF only, maximum 5 MB and 30 pages, text-based PDF (scanned/image-only PDFs cannot be read). The table must have the `ASPEK` and `INDIKATOR KINERJA INDIVIDU` column headers.
-- Migration required: apply `supabase/migrations/20261225120000_user_skp_indicators.sql`. It creates `public.skp_indicators` with RLS policies and replaces the closed six-value check on `skp_activities.indikator` with a non-blank text check. Until the migration is applied, the app shows a hint pointing to the migration file.
+- Migration required: apply `supabase/migrations/20261225120000_user_skp_indicators.sql`. It creates `public.skp_indicators` with RLS policies and replaces the closed six-value check on `skp_activities.indikator` with a non-blank text check. Until it is applied, the app shows a hint pointing to the migration file.
+- Manual indicators require `supabase/migrations/20261225140000_manual_skp_indicators.sql`, which adds `is_manual boolean not null default false` (existing rows default to `false`) and reuses the existing RLS policies and grants. Until it is applied, the panel shows a hint pointing to that migration file.
 - The indicator list is stored per user, so User A's uploaded SKP does not affect User B.
 
 ## Google Drive evidence upload
@@ -295,19 +298,20 @@ Table: `public.skp_activities`
 
 ### `public.skp_indicators`
 
-Per-user indicator list generated from the uploaded annual SKP PDF.
+Per-user indicator list generated from the uploaded annual SKP PDF and from manual entries.
 
 | Column | Type | Meaning |
 |---|---|---|
 | id | uuid | Primary key |
 | user_id | uuid | Supabase Auth owner (references `auth.users(id)`) |
-| aspek | text | `ASPEK` column value from the SKP PDF, e.g. `Kuantitas` |
-| indikator | text | `INDIKATOR KINERJA INDIVIDU` column value from the SKP PDF |
-| urutan | integer | Display order as found in the PDF (A. UTAMA first, then B. TAMBAHAN) |
-| sumber_file | text nullable | Name of the uploaded PDF |
+| aspek | text | `ASPEK` value from the SKP PDF or the manual entry before ` - `, e.g. `Kuantitas` |
+| indikator | text | `INDIKATOR KINERJA INDIVIDU` value from the SKP PDF or the manual entry after ` - ` |
+| urutan | integer | Display order (PDF order: A. UTAMA first, then B. TAMBAHAN; manual rows continue after the highest `urutan`) |
+| sumber_file | text nullable | Name of the uploaded PDF; `null` for manual indicators |
+| is_manual | boolean | `true` for indicators added manually, `false` for PDF-derived rows |
 | created_at / updated_at | timestamptz | Timestamps |
 
-The unique constraint `(user_id, aspek, indikator)` lets a new upload upsert rows; rows missing from the latest PDF are deleted. RLS is enabled with SELECT/INSERT/UPDATE/DELETE policies restricted to `authenticated` and `auth.uid() = user_id`; Data API privileges are granted to `authenticated` only.
+The unique constraint `(user_id, aspek, indikator)` lets a new upload upsert rows; PDF-derived rows missing from the latest PDF (`is_manual = false`) are deleted, while manual rows are kept. RLS is enabled with SELECT/INSERT/UPDATE/DELETE policies restricted to `authenticated` and `auth.uid() = user_id`; Data API privileges are granted to `authenticated` only.
 
 ### `public.skp_user_profiles`
 
@@ -346,8 +350,11 @@ This is the SKP Activity Tracker application schema, separate from the existing 
 - [ ] `npm install` completes.
 - [ ] Migration `20261225120000_user_skp_indicators.sql` is applied to the connected Supabase project.
 - [ ] Migration `20261225130000_user_profiles.sql` is applied to the connected Supabase project.
+- [ ] Migration `20261225140000_manual_skp_indicators.sql` is applied to the connected Supabase project.
 - [ ] Uploading the annual SKP PDF generates the ASPEK + INDIKATOR KINERJA INDIVIDU list from A. UTAMA and B. TAMBAHAN.
 - [ ] The generated list is saved per user and appears in the activity form; saving an activity with one of the generated indicators succeeds.
+- [ ] Adding a manual indicator in the format `Aspek - Indikator Kinerja Individu` (for example `Waktu - Terlaksananya Tugas Lain yang Diberikan Oleh Atasan Baik Secara Lisan / Tertulis`) saves a row marked **Manual**, shows it in the indicator dropdown, and rejects invalid or duplicate entries.
+- [ ] Uploading a newer SKP PDF replaces the PDF-derived indicators but keeps manual indicators.
 - [ ] A manually created user can sign in.
 - [ ] The **Profil pengguna** page at `/profile` saves nama, NIP, Nama OPD, and Bidang/Unit Kerja; after returning to the dashboard, the header shows `Nama OPD - Bidang/Unit Kerja` under the app title and the **Akun aktif** card shows the nama and NIP next to its label.
 - [ ] Visiting `/profile` while signed out redirects back to the login page.

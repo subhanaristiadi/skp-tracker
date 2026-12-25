@@ -27,8 +27,30 @@ export type SkpIndicatorRecord = {
   indikator: string;
   urutan: number;
   sumber_file: string | null;
+  is_manual: boolean;
   updated_at: string;
 };
+
+export const MANUAL_INDICATOR_EXAMPLE =
+  "Waktu - Terlaksananya Tugas Lain yang Diberikan Oleh Atasan Baik Secara Lisan / Tertulis";
+
+export const MANUAL_INDICATOR_HINT =
+  `Tambahkan indikator manual dengan format Aspek - Indikator Kinerja Individu, contoh: ${MANUAL_INDICATOR_EXAMPLE}`;
+
+/** Splits a manually entered "Aspek - Indikator Kinerja Individu" label. */
+export function parseManualIndicator(value: string): { aspek: string; indikator: string } | { error: string } {
+  const trimmed = value.trim();
+  const separatorIndex = trimmed.indexOf(" - ");
+  if (separatorIndex <= 0) {
+    return { error: 'Format harus "Aspek - Indikator Kinerja Individu".' };
+  }
+
+  const aspek = trimmed.slice(0, separatorIndex).trim();
+  const indikator = trimmed.slice(separatorIndex + 3).trim();
+  if (!aspek || !indikator) return { error: "Aspek dan indikator tidak boleh kosong." };
+
+  return { aspek, indikator };
+}
 
 export type SkpUserProfile = {
   user_id: string;
@@ -173,11 +195,15 @@ const INDICATOR_TABLE_HINT =
 const INDICATOR_CONSTRAINT_HINT =
   "Indikator dari SKP tahunan belum dapat disimpan pada aktivitas. Jalankan migration supabase/migrations/20261225120000_user_skp_indicators.sql di SQL Editor Supabase, lalu muat ulang halaman.";
 
+const MANUAL_INDICATOR_COLUMN_HINT =
+  "Kolom indikator manual belum tersedia di database. Jalankan migration supabase/migrations/20261225140000_manual_skp_indicators.sql di SQL Editor Supabase, lalu muat ulang halaman.";
+
 const PROFILE_TABLE_HINT =
   "Tabel profil pengguna belum tersedia di database. Jalankan migration supabase/migrations/20261225130000_user_profiles.sql di SQL Editor Supabase, lalu muat ulang halaman.";
 
 /** Turns a PostgREST "column does not exist" error into an actionable hint. */
 export function explainDatabaseError(message: string): string {
+  if (/is_manual/i.test(message)) return MANUAL_INDICATOR_COLUMN_HINT;
   if (/skp_user_profiles/i.test(message)) return PROFILE_TABLE_HINT;
   if (/waktu_(mulai|selesai)/i.test(message)) return TIME_COLUMN_HINT;
   if (/skp_indicators/i.test(message)) return INDICATOR_TABLE_HINT;
